@@ -1,0 +1,2777 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>IMEV – Inspección Vehicular</title>
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&family=Exo+2:wght@300;400;600;700&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --gold:#C9A84C;--gl:#F0D080;--gd:#8B6914;
+  --dark:#0A0A0F;--d2:#111118;--d3:#1A1A26;
+  --white:#F8F4E8;--red:#CC2200;--green:#22AA55;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;}
+body{background:var(--dark);font-family:'Exo 2',sans-serif;color:var(--white);overflow-x:hidden;}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:var(--d2)}
+::-webkit-scrollbar-thumb{background:var(--gd);border-radius:2px}
+
+/* ── BG ─────────────────────────────────────────────────────── */
+.bg-grid{position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:linear-gradient(rgba(201,168,76,.04)1px,transparent 1px),
+    linear-gradient(90deg,rgba(201,168,76,.04)1px,transparent 1px);
+  background-size:44px 44px;animation:bgMove 22s linear infinite;}
+@keyframes bgMove{from{background-position:0 0}to{background-position:44px 44px}}
+.bg-glow{position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(ellipse 70% 55% at 50% 45%,rgba(201,168,76,.08)0%,transparent 70%);
+  animation:glowPulse 5s ease-in-out infinite;}
+@keyframes glowPulse{0%,100%{opacity:.5}50%{opacity:1}}
+
+/* ── SCREENS ─────────────────────────────────────────────────── */
+.screen{position:fixed;inset:0;z-index:10;transition:opacity .6s ease;}
+.screen.hidden{opacity:0;pointer-events:none;}
+.screen.gone{display:none !important;}
+
+/* ══════════════════════════════════════════════════════════════
+   LOGIN SCREEN
+══════════════════════════════════════════════════════════════ */
+#scrLogin{display:flex;align-items:center;justify-content:center;overflow:hidden;}
+.login-wrap{position:relative;z-index:2;width:100%;max-width:420px;padding:24px 20px;}
+
+/* ── SHIELD LOGO ─────────────────────────────────────────────── */
+.shield-wrap{text-align:center;margin-bottom:24px;}
+.shield-svg-login{
+  width:170px;height:204px;display:block;margin:0 auto 16px;
+  filter:drop-shadow(0 0 26px rgba(201,168,76,.75));
+  cursor:pointer;
+}
+/* Shield spin animation triggered on login */
+@keyframes shieldSpin{
+  0%  {transform:rotateY(0deg)   scale(1);}
+  25% {transform:rotateY(90deg)  scale(1.1);}
+  50% {transform:rotateY(180deg) scale(1);}
+  75% {transform:rotateY(270deg) scale(1.1);}
+  100%{transform:rotateY(360deg) scale(1);}
+}
+@keyframes shieldPulse{
+  0%,100%{filter:drop-shadow(0 0 16px rgba(201,168,76,.55));}
+  50%    {filter:drop-shadow(0 0 36px rgba(201,168,76,1));}
+}
+.shield-svg-login{animation:shieldPulse 3s ease-in-out infinite;}
+.shield-svg-login.spinning{
+  animation:shieldSpin 0.6s ease-in-out infinite, shieldPulse 3s ease-in-out infinite;
+}
+
+.brand-name{
+  font-family:'Rajdhani',sans-serif;font-size:52px;font-weight:700;letter-spacing:14px;line-height:1;
+  background:linear-gradient(135deg,var(--gd),var(--gl),var(--gd));
+  background-size:220%;-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;animation:shimmer 3s ease infinite;
+}
+@keyframes shimmer{0%{background-position:0%}50%{background-position:100%}100%{background-position:0%}}
+.brand-sub{font-size:10px;letter-spacing:4px;color:rgba(201,168,76,.55);text-transform:uppercase;margin-top:6px;}
+
+/* ── LOGIN CARD ──────────────────────────────────────────────── */
+.card{
+  background:linear-gradient(150deg,rgba(26,26,38,.97),rgba(10,10,20,.99));
+  border:1px solid rgba(201,168,76,.22);border-radius:4px;padding:36px 32px 30px;
+  position:relative;overflow:hidden;
+  box-shadow:0 28px 70px rgba(0,0,0,.8),inset 0 1px 0 rgba(201,168,76,.14);
+}
+.card::before{content:'';position:absolute;top:0;left:-100%;width:100%;height:2px;
+  background:linear-gradient(90deg,transparent,var(--gold),transparent);
+  animation:scanLine 3s linear infinite;}
+@keyframes scanLine{0%{left:-100%}100%{left:200%}}
+.card-corner{position:absolute;width:16px;height:16px;border-color:rgba(201,168,76,.6);border-style:solid;}
+.cc-tl{top:0;left:0;border-width:2px 0 0 2px}
+.cc-tr{top:0;right:0;border-width:2px 2px 0 0}
+.cc-bl{bottom:0;left:0;border-width:0 0 2px 2px}
+.cc-br{bottom:0;right:0;border-width:0 2px 2px 0}
+.card-title{font-family:'Rajdhani',sans-serif;font-size:12px;letter-spacing:5px;
+  color:rgba(201,168,76,.75);text-align:center;text-transform:uppercase;margin-bottom:28px;}
+
+/* ── FORM FIELDS ─────────────────────────────────────────────── */
+.field-group{margin-bottom:20px;}
+.field-label{display:block;font-size:9px;letter-spacing:3px;color:rgba(201,168,76,.7);
+  text-transform:uppercase;font-weight:600;margin-bottom:8px;}
+.field-wrap{position:relative;display:flex;align-items:center;}
+.field-icon{position:absolute;left:13px;font-size:14px;color:rgba(201,168,76,.45);
+  pointer-events:none;transition:color .3s;}
+.field-wrap:focus-within .field-icon{color:var(--gold);}
+.field-inp{
+  width:100%;background:rgba(201,168,76,.04);border:1px solid rgba(201,168,76,.18);
+  border-radius:3px;padding:13px 42px 13px 40px;color:var(--white);
+  font-family:'Exo 2',sans-serif;font-size:14px;outline:none;
+  transition:border-color .3s,box-shadow .3s;
+  -webkit-text-fill-color:var(--white);
+}
+.field-inp:-webkit-autofill{
+  -webkit-box-shadow:0 0 0 1000px #1A1A26 inset !important;
+  -webkit-text-fill-color:var(--white)!important;
+}
+.field-inp::placeholder{color:rgba(248,244,232,.22);}
+.field-inp:focus{border-color:var(--gold);box-shadow:0 0 16px rgba(201,168,76,.12);}
+.field-inp.error-field{border-color:var(--red)!important;animation:shake .35s ease;}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.pass-toggle{position:absolute;right:11px;background:none;border:none;
+  color:rgba(201,168,76,.4);cursor:pointer;font-size:14px;padding:4px;transition:color .3s;}
+.pass-toggle:hover{color:var(--gold);}
+.error-msg{display:none;margin-top:7px;font-size:11px;color:var(--red);}
+.error-msg.show{display:block;}
+
+/* ── LOGIN BUTTON ────────────────────────────────────────────── */
+.btn-login{
+  width:100%;margin-top:6px;padding:14px;
+  background:linear-gradient(135deg,var(--gd),var(--gold),var(--gd));
+  background-size:220%;border:none;border-radius:3px;color:#050505;
+  font-family:'Rajdhani',sans-serif;font-size:15px;font-weight:700;
+  letter-spacing:7px;text-transform:uppercase;cursor:pointer;
+  animation:btnShimmer 3s ease infinite;transition:transform .2s,box-shadow .2s;
+}
+@keyframes btnShimmer{0%{background-position:0%}50%{background-position:100%}100%{background-position:0%}}
+.btn-login:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 8px 26px rgba(201,168,76,.45);}
+.btn-login:disabled{opacity:.75;cursor:not-allowed;}
+.btn-login .idle{display:inline;}
+.btn-login .loading{display:none;}
+.btn-login.busy .idle{display:none;}
+.btn-login.busy .loading{display:inline;}
+.login-footer{text-align:center;margin-top:20px;font-size:9px;
+  color:rgba(201,168,76,.28);letter-spacing:2px;text-transform:uppercase;}
+
+/* ══════════════════════════════════════════════════════════════
+   LAUNCH ANIMATION OVERLAY
+══════════════════════════════════════════════════════════════ */
+#launchOverlay{
+  position:fixed;inset:0;z-index:500;background:#000;
+  display:none;align-items:center;justify-content:center;
+  flex-direction:column;
+}
+#launchOverlay.active{display:flex;}
+.launch-road{position:absolute;bottom:0;left:0;right:0;height:40%;
+  background:linear-gradient(0deg,#111 0%,transparent 100%);}
+@keyframes dashRush{from{stroke-dashoffset:0}to{stroke-dashoffset:-60}}
+.road-dash{animation:dashRush .2s linear infinite;}
+.vp-glow{position:absolute;top:38%;left:50%;transform:translate(-50%,-50%);
+  width:260px;height:80px;
+  background:radial-gradient(ellipse,rgba(201,168,76,.45)0%,transparent 70%);
+  animation:vpGlow .5s ease-in-out infinite alternate;}
+@keyframes vpGlow{from{opacity:.4;transform:translate(-50%,-50%) scale(1)}to{opacity:1;transform:translate(-50%,-50%) scale(1.4)}}
+
+/* Shield spinning big in launch */
+.launch-shield-wrap{position:relative;z-index:2;margin-bottom:24px;}
+@keyframes launchShieldSpin{
+  0%  {transform:rotateY(0deg)   scale(1);}
+  50% {transform:rotateY(180deg) scale(1.15);}
+  100%{transform:rotateY(360deg) scale(1);}
+}
+.launch-shield{
+  width:200px;height:240px;display:block;
+  filter:drop-shadow(0 0 40px rgba(201,168,76,.9));
+  animation:launchShieldSpin .5s linear infinite;
+}
+@keyframes launchTitle{
+  from{opacity:0;letter-spacing:30px;}
+  to{opacity:1;letter-spacing:14px;}
+}
+.launch-title{
+  font-family:'Rajdhani',sans-serif;font-size:64px;font-weight:700;letter-spacing:14px;
+  background:linear-gradient(135deg,var(--gd),var(--gl),var(--gd));
+  background-size:200%;-webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;animation:shimmer 2s ease infinite, launchTitle .8s ease forwards;
+  opacity:0;
+}
+.launch-sub{font-size:12px;letter-spacing:5px;color:rgba(201,168,76,.6);text-transform:uppercase;margin-top:8px;}
+
+/* Spark particles */
+.spark{position:absolute;width:3px;height:3px;border-radius:50%;
+  animation:sparkFly .7s ease-out forwards;}
+@keyframes sparkFly{0%{opacity:1;transform:translate(0,0)}100%{opacity:0;transform:var(--sf);}}
+
+/* Speedlines */
+.speedline{position:absolute;height:1px;
+  background:linear-gradient(to left,transparent,rgba(201,168,76,.6),transparent);
+  animation:speedRush .25s linear infinite;}
+@keyframes speedRush{from{transform:translateX(80px);opacity:0}to{transform:translateX(-300px);opacity:1}}
+
+/* ══════════════════════════════════════════════════════════════
+   APP SCREEN
+══════════════════════════════════════════════════════════════ */
+#scrApp{display:flex;flex-direction:column;overflow:hidden;}
+
+/* ── NAV ─────────────────────────────────────────────────────── */
+.top-nav{
+  background:linear-gradient(180deg,rgba(5,5,5,.98),rgba(10,10,15,.95));
+  border-bottom:1px solid rgba(201,168,76,.2);
+  padding:0 16px;display:flex;align-items:center;height:58px;
+  flex-shrink:0;gap:10px;
+}
+.nav-logo{display:flex;align-items:center;gap:10px;cursor:pointer;text-decoration:none;}
+.nav-shield-mini{width:36px;height:43px;filter:drop-shadow(0 0 6px rgba(201,168,76,.5));}
+.nav-title{font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;letter-spacing:6px;
+  background:linear-gradient(135deg,var(--gd),var(--gl));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.nav-right{margin-left:auto;display:flex;align-items:center;gap:8px;}
+.nav-user-badge{
+  font-size:10px;color:rgba(201,168,76,.6);letter-spacing:1px;
+  padding:4px 10px;border:1px solid rgba(201,168,76,.15);border-radius:2px;
+}
+.nav-btn{
+  background:transparent;border:1px solid rgba(201,168,76,.2);border-radius:2px;
+  color:var(--gold);padding:7px 12px;font-size:10px;letter-spacing:2px;
+  cursor:pointer;transition:all .3s;font-family:'Exo 2',sans-serif;
+}
+.nav-btn:hover{background:rgba(201,168,76,.1);border-color:var(--gold);}
+.nav-btn.active{background:rgba(201,168,76,.15);border-color:var(--gold);}
+
+/* ── TAB BAR ─────────────────────────────────────────────────── */
+.tab-bar{
+  display:flex;border-bottom:1px solid rgba(201,168,76,.15);
+  background:rgba(10,10,20,.8);flex-shrink:0;
+}
+.tab-btn{
+  flex:1;padding:12px 6px;background:transparent;border:none;
+  border-bottom:2px solid transparent;color:rgba(201,168,76,.45);
+  font-family:'Rajdhani',sans-serif;font-size:12px;font-weight:600;
+  letter-spacing:2px;text-transform:uppercase;cursor:pointer;transition:all .3s;
+}
+.tab-btn:hover{color:rgba(201,168,76,.75);}
+.tab-btn.active{color:var(--gold);border-bottom-color:var(--gold);}
+
+/* ── SCROLLABLE BODY ─────────────────────────────────────────── */
+.app-body{flex:1;overflow-y:auto;position:relative;}
+.main-content{max-width:880px;margin:0 auto;padding:22px 16px 110px;}
+
+/* ── DATE BAR ────────────────────────────────────────────────── */
+.date-bar{
+  background:rgba(26,26,38,.98);border:1px solid rgba(201,168,76,.2);
+  border-radius:2px;padding:10px 16px;margin-bottom:20px;
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;
+}
+.date-info{font-size:10px;color:rgba(201,168,76,.55);letter-spacing:2px;text-transform:uppercase;}
+.date-val{font-family:'Rajdhani',sans-serif;font-size:14px;color:var(--gold);font-weight:600;}
+
+/* ── SECTION HEADER ──────────────────────────────────────────── */
+.sec-hdr{display:flex;align-items:center;margin-bottom:18px;}
+.sec-title{font-family:'Rajdhani',sans-serif;font-size:16px;font-weight:600;
+  letter-spacing:4px;color:var(--gold);text-transform:uppercase;white-space:nowrap;}
+.sec-line{flex:1;height:1px;background:linear-gradient(90deg,rgba(201,168,76,.2),transparent);margin-left:16px;}
+
+/* ── VEHICLE CARDS ───────────────────────────────────────────── */
+.vehicles-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin-bottom:24px;}
+.v-card{
+  background:rgba(26,26,38,.98);border:1px solid rgba(201,168,76,.18);
+  border-radius:2px;padding:20px;cursor:pointer;transition:all .3s;
+  position:relative;overflow:hidden;
+}
+.v-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--gold),transparent);opacity:0;transition:opacity .3s;}
+.v-card:hover{border-color:var(--gold);transform:translateY(-2px);box-shadow:0 10px 36px rgba(201,168,76,.14);}
+.v-card:hover::before{opacity:1;}
+.v-type-badge{display:inline-flex;align-items:center;gap:5px;background:rgba(201,168,76,.1);
+  border:1px solid rgba(201,168,76,.2);border-radius:2px;padding:3px 8px;
+  font-size:9px;letter-spacing:2px;color:var(--gold);text-transform:uppercase;margin-bottom:10px;}
+.v-name{font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:700;
+  color:var(--white);margin-bottom:6px;letter-spacing:1px;}
+.v-info{font-size:11px;color:rgba(248,244,232,.5);margin-bottom:3px;}
+.v-info span{color:rgba(248,244,232,.78);}
+.v-prog-wrap{margin-top:10px;background:rgba(201,168,76,.1);border-radius:2px;height:3px;}
+.v-prog-fill{height:100%;background:linear-gradient(90deg,var(--gd),var(--gold));border-radius:2px;transition:width .5s;}
+.v-status{display:flex;align-items:center;gap:5px;margin-top:6px;font-size:10px;
+  letter-spacing:2px;color:rgba(201,168,76,.55);text-transform:uppercase;}
+.v-dot{width:5px;height:5px;border-radius:50%;background:var(--gold);
+  animation:dotPulse 2s infinite;flex-shrink:0;}
+@keyframes dotPulse{0%,100%{opacity:.6}50%{opacity:1;box-shadow:0 0 5px var(--gold)}}
+.v-del{position:absolute;top:9px;right:9px;background:rgba(204,34,0,.1);
+  border:1px solid rgba(204,34,0,.2);color:var(--red);width:24px;height:24px;
+  border-radius:2px;display:flex;align-items:center;justify-content:center;
+  cursor:pointer;font-size:14px;transition:all .3s;opacity:0;}
+.v-card:hover .v-del{opacity:1;}
+.v-del:hover{background:rgba(204,34,0,.3);}
+.empty-state{text-align:center;padding:50px 16px;border:1px dashed rgba(201,168,76,.18);border-radius:2px;}
+.empty-icon{font-size:38px;margin-bottom:12px;opacity:.4;}
+.empty-text{font-size:12px;color:rgba(201,168,76,.45);letter-spacing:2px;line-height:1.9;}
+
+/* ── FABs ────────────────────────────────────────────────────── */
+.fab-container{position:fixed;bottom:24px;right:22px;display:flex;flex-direction:column;gap:10px;z-index:200;}
+.fab{width:52px;height:52px;border-radius:2px;border:none;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;font-size:22px;
+  font-weight:700;transition:all .3s;position:relative;}
+.fab-add{background:linear-gradient(135deg,var(--gd),var(--gold));color:#050505;
+  box-shadow:0 4px 18px rgba(201,168,76,.4);}
+.fab-add:hover{transform:scale(1.1);box-shadow:0 7px 28px rgba(201,168,76,.6);}
+.fab-dl{background:linear-gradient(135deg,#1a4a1a,#226622);color:#22FF66;
+  border:1px solid #22AA55;}
+.fab-dl:hover{transform:scale(1.1);}
+.fab-tip{position:absolute;right:62px;background:var(--d3);border:1px solid rgba(201,168,76,.2);
+  padding:5px 10px;border-radius:2px;font-size:9px;letter-spacing:1px;
+  color:var(--white);white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .2s;}
+.fab:hover .fab-tip{opacity:1;}
+
+/* ══════════════════════════════════════════════════════════════
+   INSPECTION SCREEN
+══════════════════════════════════════════════════════════════ */
+#inspScreen{display:none;position:fixed;inset:0;background:var(--dark);z-index:300;flex-direction:column;overflow:hidden;}
+#inspScreen.open{display:flex;}
+.insp-header{background:linear-gradient(180deg,rgba(5,5,5,.98),rgba(10,10,15,.95));
+  border-bottom:1px solid rgba(201,168,76,.2);padding:12px 18px;
+  display:flex;align-items:center;gap:11px;flex-shrink:0;}
+.insp-back{background:transparent;border:1px solid rgba(201,168,76,.2);color:var(--gold);
+  width:36px;height:36px;border-radius:2px;cursor:pointer;font-size:18px;
+  display:flex;align-items:center;justify-content:center;transition:all .3s;flex-shrink:0;}
+.insp-back:hover{border-color:var(--gold);background:rgba(201,168,76,.1);}
+.insp-vname{font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:700;
+  color:var(--gold);letter-spacing:2px;}
+.insp-vsub{font-size:9px;color:rgba(248,244,232,.45);letter-spacing:2px;text-transform:uppercase;margin-top:1px;}
+.insp-finish{margin-left:auto;background:linear-gradient(135deg,#1a4a1a,#226622);
+  border:1px solid #22AA55;color:#22FF66;padding:8px 14px;border-radius:2px;
+  font-family:'Rajdhani',sans-serif;font-size:11px;font-weight:700;letter-spacing:3px;
+  cursor:pointer;transition:all .3s;text-transform:uppercase;white-space:nowrap;}
+.insp-finish:hover{box-shadow:0 4px 18px rgba(34,170,85,.4);}
+.insp-scroll{flex:1;overflow-y:auto;padding:20px 16px 100px;}
+.insp-content{max-width:720px;margin:0 auto;}
+.prog-bar{background:rgba(201,168,76,.1);border-radius:2px;height:4px;margin-bottom:22px;overflow:hidden;}
+.prog-fill{height:100%;background:linear-gradient(90deg,var(--gd),var(--gold));transition:width .5s;border-radius:2px;}
+
+/* ── MODULE ITEMS ────────────────────────────────────────────── */
+.mod-list{display:flex;flex-direction:column;gap:10px;}
+.mod-item{background:rgba(26,26,38,.98);border:1px solid rgba(201,168,76,.16);border-radius:2px;overflow:hidden;transition:border-color .3s;}
+.mod-item.mod-open{border-color:rgba(201,168,76,.45);}
+.mod-item.mod-done{border-color:rgba(34,170,85,.4);}
+.mod-head{padding:13px 14px;display:flex;align-items:center;gap:10px;cursor:pointer;transition:background .3s;user-select:none;}
+.mod-head:hover{background:rgba(201,168,76,.04);}
+.mod-icon-box{width:36px;height:36px;border-radius:2px;background:rgba(201,168,76,.08);
+  border:1px solid rgba(201,168,76,.16);display:flex;align-items:center;justify-content:center;
+  font-size:16px;flex-shrink:0;}
+.mod-item.mod-done .mod-icon-box{background:rgba(34,170,85,.15);border-color:rgba(34,170,85,.35);}
+.mod-info{flex:1;min-width:0;}
+.mod-name{font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:600;color:var(--white);letter-spacing:1px;}
+.mod-desc{font-size:10px;color:rgba(248,244,232,.38);letter-spacing:1px;margin-top:1px;}
+.mod-state{font-size:9px;letter-spacing:1px;color:rgba(201,168,76,.55);text-transform:uppercase;white-space:nowrap;}
+.mod-item.mod-done .mod-state{color:#22FF88;}
+.mod-check{width:18px;height:18px;border:1px solid rgba(201,168,76,.28);border-radius:2px;
+  display:flex;align-items:center;justify-content:center;font-size:11px;
+  color:var(--green);opacity:0;transition:opacity .3s;flex-shrink:0;}
+.mod-item.mod-done .mod-check{opacity:1;}
+.mod-body{display:none;padding:14px;border-top:1px solid rgba(201,168,76,.1);background:rgba(0,0,0,.18);}
+.mod-item.mod-open .mod-body{display:block;}
+
+/* ── CHECKLIST ───────────────────────────────────────────────── */
+.chk-list{display:flex;flex-direction:column;gap:5px;margin-bottom:10px;}
+.chk-item{display:flex;align-items:center;gap:9px;padding:8px 12px;
+  background:rgba(201,168,76,.03);border:1px solid rgba(201,168,76,.09);
+  border-radius:2px;cursor:pointer;transition:all .25s;user-select:none;}
+.chk-item.ok{background:rgba(34,170,85,.08);border-color:rgba(34,170,85,.3);}
+.chk-item.fail{background:rgba(204,34,0,.07);border-color:rgba(204,34,0,.25);}
+.chk-item.na{background:rgba(100,100,120,.1);border-color:rgba(100,100,120,.2);}
+.chk-box{width:18px;height:18px;border-radius:2px;border:1px solid rgba(201,168,76,.3);
+  display:flex;align-items:center;justify-content:center;font-size:11px;flex-shrink:0;}
+.chk-item.ok .chk-box{background:rgba(34,170,85,.3);border-color:var(--green);color:#fff;}
+.chk-item.fail .chk-box{background:rgba(204,34,0,.3);border-color:var(--red);color:#fff;}
+.chk-item.na .chk-box{background:rgba(100,100,120,.3);border-color:#666;color:#aaa;}
+.chk-label{flex:1;font-size:11px;color:rgba(248,244,232,.8);}
+.chk-item.ok .chk-label{color:#22FF88;}
+.chk-item.fail .chk-label{color:#FF6644;}
+.chk-badge{font-size:8px;padding:2px 6px;border-radius:2px;letter-spacing:1px;flex-shrink:0;}
+.chk-item.ok .chk-badge{background:rgba(34,170,85,.2);color:#22FF88;}
+.chk-item.fail .chk-badge{background:rgba(204,34,0,.2);color:#FF6644;}
+.chk-item.na .chk-badge{background:rgba(100,100,120,.2);color:#888;}
+.chk-badge-none{background:rgba(255,255,255,.06);color:rgba(255,255,255,.4);}
+.chk-hint{font-size:9px;color:rgba(201,168,76,.4);text-align:center;margin-top:3px;letter-spacing:1px;}
+
+/* ── PHOTO GRID ──────────────────────────────────────────────── */
+.photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:7px;margin-bottom:11px;}
+.photo-slot{border:1px dashed rgba(201,168,76,.28);border-radius:2px;aspect-ratio:4/3;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  cursor:pointer;transition:all .3s;position:relative;overflow:hidden;background:rgba(201,168,76,.02);}
+.photo-slot:hover{border-color:var(--gold);background:rgba(201,168,76,.06);}
+.photo-slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+.photo-slot .slot-lbl{font-size:8px;letter-spacing:1px;color:rgba(201,168,76,.5);
+  text-align:center;margin-top:4px;position:relative;z-index:1;padding:0 3px;}
+.photo-slot .slot-ico{font-size:18px;position:relative;z-index:1;}
+.photo-over{position:absolute;inset:0;background:rgba(0,0,0,.45);
+  display:none;align-items:center;justify-content:center;font-size:15px;}
+.photo-slot:hover .photo-over{display:flex;}
+
+/* ── NOTE AREA ───────────────────────────────────────────────── */
+.note-ta{width:100%;background:rgba(201,168,76,.04);border:1px solid rgba(201,168,76,.14);
+  border-radius:2px;padding:9px 12px;color:var(--white);font-family:'Exo 2',sans-serif;
+  font-size:12px;resize:vertical;min-height:62px;outline:none;margin-top:8px;transition:border .3s;}
+.note-ta:focus{border-color:var(--gold);}
+.note-ta::placeholder{color:rgba(248,244,232,.2);}
+.saved-note{margin-top:8px;padding:7px 10px;background:rgba(201,168,76,.05);
+  border:1px solid rgba(201,168,76,.14);border-radius:2px;font-size:10px;
+  color:rgba(201,168,76,.8);font-style:italic;}
+
+/* ── ITEM TOOLBAR ────────────────────────────────────────────── */
+.item-toolbar{display:flex;justify-content:flex-end;gap:7px;margin-top:11px;flex-wrap:wrap;}
+.tool-btn{width:38px;height:38px;border-radius:2px;border:1px solid rgba(201,168,76,.2);
+  background:rgba(26,26,38,.9);color:var(--gold);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;font-size:15px;
+  transition:all .3s;position:relative;}
+.tool-btn:hover{border-color:var(--gold);background:rgba(201,168,76,.1);}
+.tool-tip{position:absolute;bottom:46px;right:0;background:var(--d2);
+  border:1px solid rgba(201,168,76,.2);padding:3px 8px;font-size:8px;
+  letter-spacing:1px;white-space:nowrap;color:var(--white);border-radius:2px;
+  opacity:0;pointer-events:none;transition:opacity .2s;z-index:10;}
+.tool-btn:hover .tool-tip{opacity:1;}
+
+/* ── DONE CARD ───────────────────────────────────────────────── */
+.done-card{background:rgba(26,26,38,.98);border:1px solid rgba(34,170,85,.4);
+  border-radius:2px;padding:32px;text-align:center;margin:24px 0;}
+.done-icon{font-size:44px;margin-bottom:14px;}
+.done-title{font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;
+  letter-spacing:4px;color:#22FF88;margin-bottom:6px;text-transform:uppercase;}
+.done-sub{font-size:11px;color:rgba(248,244,232,.5);letter-spacing:1px;margin-bottom:20px;}
+.done-actions{display:flex;gap:11px;justify-content:center;flex-wrap:wrap;}
+
+/* ══════════════════════════════════════════════════════════════
+   HISTORY TAB
+══════════════════════════════════════════════════════════════ */
+.stats-bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:20px;}
+.stat-card{background:rgba(26,26,38,.98);border:1px solid rgba(201,168,76,.14);border-radius:2px;padding:14px;text-align:center;}
+.stat-num{font-family:'Rajdhani',sans-serif;font-size:30px;font-weight:700;color:var(--gold);line-height:1;}
+.stat-lbl{font-size:9px;letter-spacing:2px;color:rgba(201,168,76,.5);text-transform:uppercase;margin-top:3px;}
+
+.hist-filters{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;}
+.hist-sel{background:rgba(26,26,38,.98);border:1px solid rgba(201,168,76,.2);border-radius:2px;
+  padding:8px 11px;color:var(--gold);font-family:'Exo 2',sans-serif;font-size:11px;
+  outline:none;cursor:pointer;min-width:120px;}
+.hist-sel option{background:var(--d3);}
+.hist-search{flex:1;min-width:160px;background:rgba(26,26,38,.98);border:1px solid rgba(201,168,76,.2);
+  border-radius:2px;padding:8px 12px;color:var(--white);font-family:'Exo 2',sans-serif;font-size:11px;
+  outline:none;transition:border .3s;}
+.hist-search:focus{border-color:var(--gold);}
+.hist-search::placeholder{color:rgba(248,244,232,.22);}
+
+.hist-tree{display:flex;flex-direction:column;gap:10px;}
+.hy{background:rgba(26,26,38,.98);border:1px solid rgba(201,168,76,.22);border-radius:2px;overflow:hidden;}
+.hyh{padding:12px 16px;display:flex;align-items:center;gap:9px;cursor:pointer;transition:background .3s;user-select:none;}
+.hyh:hover{background:rgba(201,168,76,.04);}
+.hyi{font-size:12px;transition:transform .3s;color:rgba(201,168,76,.45);}
+.hy.hy-open .hyi{transform:rotate(90deg);}
+.hyl{font-family:'Rajdhani',sans-serif;font-size:15px;font-weight:700;letter-spacing:3px;color:var(--gold);}
+.hyc{margin-left:auto;font-size:9px;letter-spacing:2px;color:rgba(201,168,76,.45);text-transform:uppercase;}
+.hyb{display:none;border-top:1px solid rgba(201,168,76,.1);}
+.hy.hy-open .hyb{display:block;}
+.hm{border-bottom:1px solid rgba(201,168,76,.07);}
+.hm:last-child{border-bottom:none;}
+.hmh{padding:9px 22px;display:flex;align-items:center;gap:9px;cursor:pointer;transition:background .3s;user-select:none;}
+.hmh:hover{background:rgba(201,168,76,.04);}
+.hmi{font-size:10px;transition:transform .3s;color:rgba(201,168,76,.35);}
+.hm.hm-open .hmi{transform:rotate(90deg);}
+.hml{font-size:12px;letter-spacing:2px;color:rgba(248,244,232,.8);font-weight:600;}
+.hmc{margin-left:auto;font-size:9px;color:rgba(201,168,76,.4);}
+.hmb{display:none;padding:0 0 4px;}
+.hm.hm-open .hmb{display:block;}
+.hw{border-bottom:1px solid rgba(201,168,76,.05);}
+.hw:last-child{border-bottom:none;}
+.hwh{padding:7px 32px;display:flex;align-items:center;gap:8px;cursor:pointer;transition:background .3s;user-select:none;}
+.hwh:hover{background:rgba(201,168,76,.03);}
+.hwi{font-size:9px;transition:transform .3s;color:rgba(201,168,76,.3);}
+.hw.hw-open .hwi{transform:rotate(90deg);}
+.hwl{font-size:10px;letter-spacing:2px;color:rgba(248,244,232,.55);text-transform:uppercase;}
+.hwc{margin-left:auto;font-size:9px;color:rgba(201,168,76,.3);}
+.hwb{display:none;}
+.hw.hw-open .hwb{display:block;}
+.h-day{padding:5px 44px;}
+.h-day-lbl{font-size:10px;letter-spacing:2px;color:rgba(201,168,76,.55);text-transform:uppercase;margin-bottom:4px;padding:2px 0;border-bottom:1px solid rgba(201,168,76,.07);}
+.h-rec{display:flex;align-items:center;gap:9px;padding:8px 10px;
+  background:rgba(201,168,76,.03);border:1px solid rgba(201,168,76,.08);
+  border-radius:2px;margin-bottom:5px;cursor:pointer;transition:all .3s;}
+.h-rec:hover{border-color:rgba(201,168,76,.28);background:rgba(201,168,76,.07);}
+.h-rec-ico{font-size:16px;flex-shrink:0;}
+.h-rec-body{flex:1;min-width:0;}
+.h-rec-name{font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:600;color:var(--white);}
+.h-rec-meta{font-size:9px;color:rgba(248,244,232,.4);letter-spacing:1px;margin-top:1px;}
+.h-badge{font-size:9px;letter-spacing:1px;padding:2px 7px;border-radius:2px;flex-shrink:0;text-transform:uppercase;}
+.h-badge-done{background:rgba(34,170,85,.15);color:#22FF88;border:1px solid rgba(34,170,85,.28);}
+.hist-empty{text-align:center;padding:36px;font-size:12px;color:rgba(201,168,76,.38);letter-spacing:2px;}
+
+/* ══════════════════════════════════════════════════════════════
+   SETTINGS TAB
+══════════════════════════════════════════════════════════════ */
+.set-section{background:rgba(26,26,38,.98);border:1px solid rgba(201,168,76,.2);border-radius:2px;margin-bottom:20px;overflow:hidden;}
+.set-sec-hdr{padding:14px 18px;background:rgba(201,168,76,.06);border-bottom:1px solid rgba(201,168,76,.15);display:flex;align-items:center;gap:10px;}
+.set-sec-title{font-family:'Rajdhani',sans-serif;font-size:14px;font-weight:700;letter-spacing:3px;color:var(--gold);text-transform:uppercase;}
+.set-sec-badge{font-size:9px;padding:2px 8px;border-radius:2px;background:rgba(201,168,76,.15);color:var(--gold);letter-spacing:2px;text-transform:uppercase;margin-left:auto;}
+.set-sec-badge.host{background:rgba(255,100,0,.15);color:#FF8844;}
+.set-body{padding:16px 18px;}
+.set-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;}
+.set-field{display:flex;flex-direction:column;gap:6px;}
+.set-label{font-size:9px;letter-spacing:2px;color:rgba(201,168,76,.7);text-transform:uppercase;font-weight:600;}
+.set-inp{background:rgba(201,168,76,.04);border:1px solid rgba(201,168,76,.16);border-radius:2px;padding:10px 12px;color:var(--white);font-family:'Exo 2',sans-serif;font-size:13px;outline:none;transition:border .3s;}
+.set-inp:focus{border-color:var(--gold);}
+.set-inp::placeholder{color:rgba(248,244,232,.22);}
+.set-sel{background:var(--d3);border:1px solid rgba(201,168,76,.16);border-radius:2px;padding:10px 12px;color:var(--white);font-family:'Exo 2',sans-serif;font-size:13px;outline:none;cursor:pointer;}
+.user-table{width:100%;border-collapse:collapse;}
+.user-table th{background:rgba(201,168,76,.08);color:rgba(201,168,76,.7);font-size:9px;letter-spacing:2px;text-transform:uppercase;padding:10px 12px;text-align:left;border-bottom:1px solid rgba(201,168,76,.15);}
+.user-table td{padding:10px 12px;border-bottom:1px solid rgba(201,168,76,.07);font-size:12px;vertical-align:middle;}
+.user-table tr:last-child td{border-bottom:none;}
+.user-table tr:hover td{background:rgba(201,168,76,.03);}
+.role-badge{display:inline-block;padding:2px 8px;border-radius:2px;font-size:9px;letter-spacing:2px;text-transform:uppercase;font-weight:600;}
+.role-host{background:rgba(255,100,0,.2);color:#FF8844;border:1px solid rgba(255,100,0,.3);}
+.role-admin{background:rgba(201,168,76,.2);color:var(--gold);border:1px solid rgba(201,168,76,.3);}
+.role-insp{background:rgba(34,170,85,.15);color:#22FF88;border:1px solid rgba(34,170,85,.25);}
+.role-sup{background:rgba(59,139,212,.15);color:#66AAFF;border:1px solid rgba(59,139,212,.25);}
+.tbl-act{display:flex;gap:5px;}
+.tbl-btn{background:transparent;border:1px solid rgba(201,168,76,.2);border-radius:2px;color:var(--gold);padding:4px 9px;font-size:10px;cursor:pointer;transition:all .25s;font-family:'Exo 2',sans-serif;letter-spacing:1px;}
+.tbl-btn:hover{border-color:var(--gold);background:rgba(201,168,76,.1);}
+.tbl-btn.danger{border-color:rgba(204,34,0,.3);color:var(--red);}
+.tbl-btn.danger:hover{background:rgba(204,34,0,.15);}
+.tbl-btn:disabled{opacity:.3;cursor:not-allowed;pointer-events:none;}
+
+/* ══════════════════════════════════════════════════════════════
+   MODALS
+══════════════════════════════════════════════════════════════ */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:500;
+  display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px);padding:14px;}
+.modal-overlay.show{display:flex;}
+.modal{background:rgba(26,26,38,.99);border:1px solid rgba(201,168,76,.22);border-radius:2px;
+  width:100%;max-width:440px;padding:30px;position:relative;animation:modIn .3s ease;}
+@keyframes modIn{from{transform:scale(.9) translateY(14px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+.modal-title{font-family:'Rajdhani',sans-serif;font-size:15px;font-weight:700;letter-spacing:4px;color:var(--gold);margin-bottom:18px;text-transform:uppercase;}
+.modal-close{position:absolute;top:12px;right:12px;background:transparent;border:1px solid rgba(201,168,76,.2);color:var(--gold);width:26px;height:26px;border-radius:2px;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;}
+.modal-close:hover{background:rgba(201,168,76,.1);}
+.minp{width:100%;background:rgba(201,168,76,.04);border:1px solid rgba(201,168,76,.14);border-radius:2px;padding:10px 12px;color:var(--white);font-family:'Exo 2',sans-serif;font-size:13px;outline:none;transition:border .3s;margin-bottom:10px;}
+.minp:focus{border-color:var(--gold);}
+.minp::placeholder{color:rgba(248,244,232,.23);}
+.msel{width:100%;background:var(--d3);border:1px solid rgba(201,168,76,.14);border-radius:2px;padding:10px 12px;color:var(--white);font-family:'Exo 2',sans-serif;font-size:13px;outline:none;margin-bottom:10px;cursor:pointer;}
+.modal-actions{display:flex;gap:8px;margin-top:4px;}
+.btn-pri{flex:1;padding:11px;background:linear-gradient(135deg,var(--gd),var(--gold));border:none;border-radius:2px;color:#050505;font-family:'Rajdhani',sans-serif;font-size:12px;font-weight:700;letter-spacing:4px;cursor:pointer;transition:all .3s;text-transform:uppercase;}
+.btn-pri:hover{box-shadow:0 4px 18px rgba(201,168,76,.4);}
+.btn-sec{flex:1;padding:11px;background:transparent;border:1px solid rgba(201,168,76,.2);border-radius:2px;color:var(--gold);font-family:'Rajdhani',sans-serif;font-size:12px;font-weight:600;letter-spacing:3px;cursor:pointer;transition:all .3s;text-transform:uppercase;}
+.btn-sec:hover{border-color:var(--gold);background:rgba(201,168,76,.05);}
+.btn-dng{flex:1;padding:11px;background:linear-gradient(135deg,#660000,var(--red));border:none;border-radius:2px;color:var(--white);font-family:'Rajdhani',sans-serif;font-size:12px;font-weight:700;letter-spacing:3px;cursor:pointer;text-transform:uppercase;}
+.dl-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:11px;}
+.dl-opt{background:rgba(201,168,76,.04);border:1px solid rgba(201,168,76,.13);border-radius:2px;padding:15px 8px;text-align:center;cursor:pointer;transition:all .3s;}
+.dl-opt:hover{border-color:var(--gold);background:rgba(201,168,76,.1);transform:translateY(-2px);}
+.dl-ico{font-size:22px;display:block;margin-bottom:4px;}
+.dl-lbl{font-size:9px;letter-spacing:2px;color:var(--gold);text-transform:uppercase;font-weight:600;}
+
+/* ── TOAST ───────────────────────────────────────────────────── */
+.toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);
+  background:rgba(26,26,38,.97);border:1px solid rgba(201,168,76,.3);
+  padding:8px 19px;border-radius:2px;font-size:10px;letter-spacing:2px;
+  color:var(--gold);z-index:9999;opacity:0;transition:all .4s;pointer-events:none;white-space:nowrap;}
+.toast.show{opacity:1;bottom:108px;}
+
+/* ── MISC ────────────────────────────────────────────────────── */
+#camInput{display:none;}
+@media(max-width:400px){.brand-name{font-size:42px;}.set-row{grid-template-columns:1fr;}}
+/* ── SYNC SYSTEM ─────────────────────────────────────────────── */
+.sync-badge{
+  display:inline-flex;align-items:center;gap:5px;
+  font-size:9px;letter-spacing:1px;padding:3px 9px;border-radius:2px;
+  text-transform:uppercase;font-weight:600;transition:all .3s;
+}
+.sync-ok  {background:rgba(34,170,85,.15);color:#22FF88;border:1px solid rgba(34,170,85,.3);}
+.sync-ing {background:rgba(201,168,76,.15);color:var(--gold);border:1px solid rgba(201,168,76,.3);}
+.sync-err {background:rgba(204,34,0,.15);color:#FF6644;border:1px solid rgba(204,34,0,.3);}
+.sync-off {background:rgba(100,100,120,.15);color:#888;border:1px solid rgba(100,100,120,.2);}
+@keyframes syncSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+.sync-spin{display:inline-block;animation:syncSpin .8s linear infinite;}
+
+/* Sync bar at top of app */
+.sync-bar{
+  background:rgba(10,10,20,.95);border-bottom:1px solid rgba(201,168,76,.1);
+  padding:5px 16px;display:flex;align-items:center;justify-content:space-between;
+  flex-shrink:0;font-size:10px;color:rgba(201,168,76,.5);
+}
+.sync-bar-info{display:flex;align-items:center;gap:8px;}
+.sync-btn{
+  background:transparent;border:1px solid rgba(201,168,76,.2);border-radius:2px;
+  color:var(--gold);padding:3px 10px;font-size:9px;letter-spacing:2px;
+  cursor:pointer;transition:all .3s;font-family:'Exo 2',sans-serif;
+}
+.sync-btn:hover{background:rgba(201,168,76,.1);border-color:var(--gold);}
+
+/* Config modal — JSONBin setup */
+.config-section{background:rgba(34,170,85,.05);border:1px solid rgba(34,170,85,.2);border-radius:2px;padding:14px;margin-bottom:12px;}
+.config-section-title{font-size:9px;letter-spacing:3px;color:rgba(34,170,85,.8);text-transform:uppercase;margin-bottom:10px;font-weight:600;}
+
+</style>
+</head>
+<body>
+
+<!-- BACKGROUNDS -->
+<div class="bg-grid"></div>
+<div class="bg-glow"></div>
+
+<!-- LAUNCH ANIMATION OVERLAY -->
+<div id="launchOverlay">
+  <svg style="position:absolute;bottom:0;left:0;width:100%;height:40%;overflow:visible">
+    <line class="road-dash" x1="0" y1="50%" x2="100%" y2="50%"
+          stroke="rgba(201,168,76,.3)" stroke-width="2" stroke-dasharray="30 20"/>
+  </svg>
+  <div class="vp-glow"></div>
+  <div style="position:absolute;top:15%;left:5%;width:120px;height:1px" class="speedline" style="animation-delay:0s"></div>
+  <div style="position:absolute;top:20%;left:3%;width:80px;height:1px" class="speedline" style="animation-delay:.1s"></div>
+  <div style="position:absolute;top:25%;left:7%;width:100px;height:1px" class="speedline" style="animation-delay:.05s"></div>
+  <div style="position:absolute;top:15%;right:5%;width:120px;height:1px;transform:scaleX(-1)" class="speedline"></div>
+  <div style="position:absolute;top:22%;right:3%;width:90px;height:1px;transform:scaleX(-1)" class="speedline" style="animation-delay:.12s"></div>
+  <div class="launch-shield-wrap" id="launchShieldWrap">
+    <!-- Shield SVG (reused) -->
+    <svg class="launch-shield" id="launchShieldSVG" viewBox="0 0 200 240" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Outer gold border gradient — multi-stop for metallic bevel -->
+    <linearGradient id="llgo" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%"   stop-color="#FFF0A0"/>
+      <stop offset="15%"  stop-color="#E8C040"/>
+      <stop offset="35%"  stop-color="#C9A84C"/>
+      <stop offset="55%"  stop-color="#8B6914"/>
+      <stop offset="75%"  stop-color="#D4A830"/>
+      <stop offset="90%"  stop-color="#F0D080"/>
+      <stop offset="100%" stop-color="#9A7420"/>
+    </linearGradient>
+    <!-- Inner gold gradient (lighter center) -->
+    <linearGradient id="llgi" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%"   stop-color="#F0D080"/>
+      <stop offset="40%"  stop-color="#C9A84C"/>
+      <stop offset="100%" stop-color="#8B6914"/>
+    </linearGradient>
+    <!-- Shield body dark fill -->
+    <linearGradient id="llgb" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%"   stop-color="#18182C"/>
+      <stop offset="40%"  stop-color="#0E0E1A"/>
+      <stop offset="100%" stop-color="#050508"/>
+    </linearGradient>
+    <!-- Gloss highlight top of shield -->
+    <radialGradient id="llgh" cx="50%" cy="18%" r="55%">
+      <stop offset="0%"   stop-color="rgba(255,255,255,0.14)"/>
+      <stop offset="60%"  stop-color="rgba(255,255,255,0.04)"/>
+      <stop offset="100%" stop-color="rgba(0,0,0,0)"/>
+    </radialGradient>
+    <!-- Car body gradient -->
+    <linearGradient id="llgc" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%"   stop-color="#FFE090"/>
+      <stop offset="40%"  stop-color="#D4A830"/>
+      <stop offset="100%" stop-color="#8B6914"/>
+    </linearGradient>
+    <!-- Glow filter -->
+    <filter id="llgf" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="2.8" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <!-- Strong glow for car -->
+    <filter id="llgf2" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- ── OUTER SHIELD (gold border) ── -->
+  <!-- Shield shape: flat top with angled upper sides, straight sides, pointed bottom -->
+  <path d="M100 6
+           L188 32
+           L188 128
+           Q188 190 100 222
+           Q12  190 12  128
+           L12  32 Z"
+        fill="url(#llgo)" filter="url(#llgf)"/>
+
+  <!-- ── SECOND BORDER LAYER (dark, inset) ── -->
+  <path d="M100 12
+           L182 36
+           L182 126
+           Q182 184 100 216
+           Q18  184 18  126
+           L18  36 Z"
+        fill="#0A0A14"/>
+
+  <!-- ── THIRD LAYER (thin gold inner line) ── -->
+  <path d="M100 16
+           L178 38
+           L178 124
+           Q178 180 100 212
+           Q22  180 22  124
+           L22  38 Z"
+        fill="url(#llgb)"/>
+
+  <!-- ── GLOSS OVERLAY ── -->
+  <path d="M100 16
+           L178 38
+           L178 124
+           Q178 180 100 212
+           Q22  180 22  124
+           L22  38 Z"
+        fill="url(#llgh)"/>
+
+  <!-- ── GOLD INNER BORDER LINE ── -->
+  <path d="M100 20
+           L174 41
+           L174 123
+           Q174 176 100 208
+           Q26  176 26  123
+           L26  41 Z"
+        fill="none" stroke="url(#llgi)" stroke-width="1.8" opacity="0.55"/>
+
+  <!-- ── HORIZONTAL DIVIDER (upper third) ── -->
+  <line x1="32" y1="104" x2="168" y2="104"
+        stroke="url(#llgi)" stroke-width="1.4" opacity="0.5"/>
+
+  <!-- ── IMEV TEXT ── -->
+  <text x="100" y="82"
+        text-anchor="middle"
+        font-family="Rajdhani,Georgia,Arial,sans-serif"
+        font-size="30" font-weight="700" letter-spacing="7"
+        fill="url(#llgi)"
+        filter="url(#llgf)">IMEV</text>
+
+
+
+
+  <!-- ══ AUTO DEPORTIVO — VISTA LATERAL PERFIL ══ -->
+
+  <!-- Ground reflection / shadow -->
+  <ellipse cx="102" cy="197" rx="76" ry="6" fill="rgba(0,0,0,0.55)"/>
+  <!-- Subtle ground glow -->
+  <ellipse cx="102" cy="197" rx="60" ry="4" fill="rgba(201,168,76,0.08)"/>
+
+  <!-- ── REAR SPOILER / WING ── -->
+  <!-- Spoiler stand left -->
+  <rect x="148" y="134" width="4" height="16" rx="1.5" fill="url(#llgi)" opacity="0.95"/>
+  <!-- Spoiler stand right -->
+  <rect x="162" y="134" width="4" height="16" rx="1.5" fill="url(#llgi)" opacity="0.95"/>
+  <!-- Main wing plane -->
+  <path d="M142 130 L176 125 L177 133 L142 138 Z"
+        fill="url(#llgc)" filter="url(#llgf)" opacity="0.98"/>
+  <!-- Second flap -->
+  <path d="M144 138 L176 133 L176 137 L144 142 Z"
+        fill="url(#llgi)" opacity="0.55"/>
+  <!-- End plates -->
+  <rect x="141" y="128" width="4" height="14" rx="1.5" fill="url(#llgi)" opacity="0.9"/>
+  <rect x="175" y="123" width="4" height="17" rx="1.5" fill="url(#llgi)" opacity="0.9"/>
+
+  <!-- ── MAIN BODY — ultra-low supercar wedge ── -->
+  <!-- Outer glow / stroke body -->
+  <path d="M24 188
+           L24 172
+           Q26 160 36 156
+           L58 148
+           Q70 128 84 120
+           L128 118
+           Q148 118 160 132
+           L172 144
+           Q180 148 181 156
+           L181 188 Z"
+        fill="url(#llgc)" opacity="0.88" filter="url(#llgf2)"/>
+
+  <!-- Dark body fill -->
+  <path d="M26 188
+           L26 174
+           Q28 163 38 159
+           L59 151
+           Q71 132 85 124
+           L127 122
+           Q146 122 158 135
+           L170 147
+           Q177 151 178 158
+           L178 188 Z"
+        fill="rgba(7,5,16,0.93)"/>
+
+  <!-- ── BODY CHARACTER LINE (Lamborghini sharp crease) ── -->
+  <path d="M38 162 L60 155 L85 148 L130 148 L155 155 L170 165"
+        fill="none" stroke="url(#llgi)" stroke-width="1.4" opacity="0.55"/>
+  <!-- Lower crease -->
+  <path d="M34 174 L60 168 L130 166 L165 170 L174 175"
+        fill="none" stroke="rgba(240,208,128,0.3)" stroke-width="0.9"/>
+
+  <!-- ── ROOFLINE / CABIN — very flat, supercar greenhouse ── -->
+  <!-- Roof structure -->
+  <path d="M80 152 L88 124 L94 120 L128 120 L140 128 L152 145 L80 152 Z"
+        fill="rgba(10,8,22,0.96)" stroke="url(#llgi)" stroke-width="1.3"/>
+
+  <!-- A-pillar (very steep rake — Lamborghini) -->
+  <path d="M80 152 L88 124" fill="none" stroke="url(#llgi)" stroke-width="1.6" opacity="0.8"/>
+  <!-- C-pillar -->
+  <path d="M152 145 L140 128" fill="none" stroke="url(#llgi)" stroke-width="1.2" opacity="0.7"/>
+
+  <!-- Main windshield — near-flat -->
+  <path d="M83 150 L90 126 L122 124 L136 145 Z"
+        fill="rgba(12,25,75,0.92)" stroke="url(#llgi)" stroke-width="1"/>
+  <!-- Windshield inner glare (diagonal streak) -->
+  <path d="M87 148 L93 128 L106 126 L113 145 Z"
+        fill="rgba(255,255,255,0.055)"/>
+  <path d="M91 128 L102 125" stroke="rgba(255,255,255,0.12)" stroke-width="1.2" stroke-linecap="round"/>
+
+  <!-- Rear window -->
+  <path d="M136 145 L142 132 L154 138 L156 148 Z"
+        fill="rgba(12,25,75,0.88)" stroke="url(#llgi)" stroke-width="0.9"/>
+
+  <!-- Door panel -->
+  <path d="M60 157 L80 152 L136 149 L156 154 L154 166 L61 168 Z"
+        fill="rgba(20,16,40,0.4)" stroke="rgba(240,208,128,0.18)" stroke-width="0.8"/>
+
+  <!-- Door handle (flush, thin) -->
+  <rect x="108" y="154" width="22" height="3.5" rx="1.75"
+        fill="url(#llgc)" opacity="0.9"/>
+
+  <!-- ── HOOD DETAILS ── -->
+  <!-- Hood center spine -->
+  <path d="M85 148 L90 126" fill="none" stroke="rgba(240,208,128,0.25)" stroke-width="1"/>
+  <!-- Hood vent slats -->
+  <line x1="72" y1="148" x2="80" y2="136" stroke="url(#llgi)" stroke-width="1" opacity="0.35"/>
+  <line x1="67" y1="152" x2="74" y2="142" stroke="url(#llgi)" stroke-width="0.9" opacity="0.3"/>
+  <line x1="62" y1="155" x2="68" y2="147" stroke="url(#llgi)" stroke-width="0.8" opacity="0.25"/>
+
+  <!-- ── FRONT HEADLIGHT — angular LED cluster ── -->
+  <!-- Outer housing -->
+  <path d="M24 164 L38 158 L44 155 L48 162 L44 170 L26 172 Z"
+        fill="rgba(255,240,160,0.9)" stroke="url(#llgi)" stroke-width="1"
+        filter="url(#llgf)"/>
+  <!-- DRL top strip -->
+  <path d="M26 160 L46 154"
+        stroke="rgba(255,245,130,0.98)" stroke-width="2.8" stroke-linecap="square"/>
+  <!-- DRL lower strip -->
+  <path d="M27 163 L45 158"
+        stroke="rgba(255,220,70,0.6)" stroke-width="1.4" stroke-linecap="square"/>
+  <!-- Main bulb -->
+  <circle cx="38" cy="164" r="5" fill="rgba(255,235,120,0.35)"/>
+  <circle cx="38" cy="164" r="3" fill="rgba(255,245,160,0.75)"/>
+
+  <!-- ── FRONT BUMPER + SPLITTER ── -->
+  <!-- Bumper chin -->
+  <path d="M24 170 L18 172 L16 178 L26 182 L40 182"
+        fill="rgba(8,6,18,0.8)" stroke="url(#llgi)" stroke-width="1.2"/>
+  <!-- Carbon splitter plate -->
+  <path d="M18 176 L14 176 L12 181 L22 184 L34 184"
+        fill="rgba(240,208,128,0.12)" stroke="url(#llgi)" stroke-width="1.4"/>
+  <!-- Splitter fins -->
+  <line x1="16" y1="177" x2="20" y2="183" stroke="url(#llgi)" stroke-width="0.8" opacity="0.5"/>
+  <line x1="20" y1="176" x2="24" y2="183" stroke="url(#llgi)" stroke-width="0.8" opacity="0.5"/>
+  <line x1="24" y1="176" x2="27" y2="183" stroke="url(#llgi)" stroke-width="0.7" opacity="0.4"/>
+
+  <!-- Front grille -->
+  <path d="M40 167 L56 162 L58 170 L42 175 Z"
+        fill="rgba(0,0,0,0.88)" stroke="url(#llgi)" stroke-width="0.9"/>
+  <line x1="42" y1="167" x2="41" y2="174" stroke="url(#llgi)" stroke-width="0.6" opacity="0.45"/>
+  <line x1="46" y1="166" x2="45" y2="173" stroke="url(#llgi)" stroke-width="0.6" opacity="0.45"/>
+  <line x1="50" y1="165" x2="49" y2="173" stroke="url(#llgi)" stroke-width="0.6" opacity="0.4"/>
+  <line x1="54" y1="164" x2="53" y2="172" stroke="url(#llgi)" stroke-width="0.6" opacity="0.35"/>
+
+  <!-- ── REAR LIGHTS — sharp bar (Ferrari/Lambo LED) ── -->
+  <path d="M176 150 L184 153 L184 168 L176 168 Z"
+        fill="rgba(200,12,8,0.95)" filter="url(#llgf)"/>
+  <!-- LED detail horizontal bars -->
+  <line x1="177" y1="153" x2="183" y2="155" stroke="rgba(255,60,40,0.9)" stroke-width="1.4"/>
+  <line x1="177" y1="157" x2="183" y2="158" stroke="rgba(255,60,40,0.7)" stroke-width="1.1"/>
+  <line x1="177" y1="161" x2="183" y2="162" stroke="rgba(255,60,40,0.6)" stroke-width="1"/>
+  <line x1="177" y1="165" x2="183" y2="166" stroke="rgba(255,60,40,0.5)" stroke-width="0.9"/>
+  <!-- Upper rear light strip -->
+  <path d="M162 144 L176 150" stroke="rgba(255,50,30,0.8)" stroke-width="2.2" stroke-linecap="square"/>
+
+  <!-- ── REAR DIFFUSER ── -->
+  <path d="M150 174 L178 170 L182 181 L146 184 Z"
+        fill="rgba(0,0,0,0.85)" stroke="url(#llgi)" stroke-width="1"/>
+  <line x1="154" y1="174" x2="151" y2="183" stroke="url(#llgi)" stroke-width="0.7" opacity="0.5"/>
+  <line x1="160" y1="173" x2="157" y2="183" stroke="url(#llgi)" stroke-width="0.7" opacity="0.5"/>
+  <line x1="166" y1="172" x2="163" y2="182" stroke="url(#llgi)" stroke-width="0.7" opacity="0.45"/>
+  <line x1="172" y1="171" x2="169" y2="181" stroke="url(#llgi)" stroke-width="0.7" opacity="0.4"/>
+
+  <!-- Dual exhaust pipes -->
+  <rect x="151" y="176" width="9" height="5" rx="2.5"
+        fill="#0d0d18" stroke="url(#llgi)" stroke-width="1"/>
+  <rect x="162" y="176" width="9" height="5" rx="2.5"
+        fill="#0d0d18" stroke="url(#llgi)" stroke-width="1"/>
+  <!-- Exhaust heat glow -->
+  <ellipse cx="155" cy="178" rx="4" ry="2.5" fill="rgba(255,120,0,0.18)"/>
+  <ellipse cx="166" cy="178" rx="4" ry="2.5" fill="rgba(255,120,0,0.18)"/>
+
+  <!-- Side skirt / ground effect -->
+  <path d="M36 180 L172 178 L178 183 L30 185 Z"
+        fill="rgba(8,6,18,0.7)" stroke="url(#llgi)" stroke-width="0.8" opacity="0.6"/>
+
+  <!-- ── FRONT WHEEL ARCH ── -->
+  <path d="M40 188 Q36 162 56 157 Q78 152 82 178 L82 188 Z"
+        fill="rgba(4,3,10,0.96)" stroke="url(#llgc)" stroke-width="1.5"/>
+  <!-- ── REAR WHEEL ARCH ── -->
+  <path d="M128 188 Q126 156 150 152 Q174 149 176 176 L176 188 Z"
+        fill="rgba(4,3,10,0.96)" stroke="url(#llgc)" stroke-width="1.5"/>
+
+  <!-- ── FRONT WHEEL ── -->
+  <!-- Tyre -->
+  <circle cx="62" cy="190" r="17" fill="#060410" stroke="url(#llgo)" stroke-width="2.6"/>
+  <!-- Rim face -->
+  <circle cx="62" cy="190" r="12" fill="url(#llgc)" opacity="0.8"/>
+  <!-- 10-spoke Y-design (Lamborghini Nerosei) -->
+  <g>
+    <!-- Main 5 spokes -->
+    <line x1="62" y1="173" x2="62" y2="207" stroke="rgba(255,225,70,0.9)"  stroke-width="2"/>
+    <line x1="45"  y1="190" x2="79"  y2="190" stroke="rgba(255,225,70,0.9)"  stroke-width="2"/>
+    <line x1="50.5" y1="178.5" x2="73.5" y2="201.5" stroke="rgba(255,225,70,0.72)" stroke-width="1.6"/>
+    <line x1="73.5" y1="178.5" x2="50.5" y2="201.5" stroke="rgba(255,225,70,0.72)" stroke-width="1.6"/>
+    <line x1="47"  y1="183"  x2="77"  y2="197"  stroke="rgba(255,225,70,0.5)"  stroke-width="1.2"/>
+    <line x1="47"  y1="197"  x2="77"  y2="183"  stroke="rgba(255,225,70,0.5)"  stroke-width="1.2"/>
+    <!-- Inner ring -->
+    <circle cx="62" cy="190" r="7" fill="none" stroke="rgba(255,215,60,0.4)" stroke-width="1"/>
+  </g>
+  <!-- Center cap -->
+  <circle cx="62" cy="190" r="5"   fill="#050310" stroke="url(#llgi)" stroke-width="1.4"/>
+  <circle cx="62" cy="190" r="2.5" fill="url(#llgi)"/>
+  <!-- Tyre brand line -->
+  <path d="M47 181 Q62 174 77 181" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
+  <!-- Brake caliper -->
+  <path d="M55 174 L69 174" stroke="#DD1100" stroke-width="4" stroke-linecap="round"/>
+  <!-- Brake disc shimmer -->
+  <circle cx="62" cy="190" r="9.5" fill="none" stroke="rgba(255,80,0,0.1)" stroke-width="1.5"/>
+
+  <!-- ── REAR WHEEL (slightly wider) ── -->
+  <circle cx="152" cy="190" r="18" fill="#060410" stroke="url(#llgo)" stroke-width="2.6"/>
+  <circle cx="152" cy="190" r="12.5" fill="url(#llgc)" opacity="0.8"/>
+  <g>
+    <line x1="152" y1="172" x2="152" y2="208" stroke="rgba(255,225,70,0.9)"  stroke-width="2"/>
+    <line x1="134" y1="190" x2="170" y2="190" stroke="rgba(255,225,70,0.9)"  stroke-width="2"/>
+    <line x1="139.3" y1="177.3" x2="164.7" y2="202.7" stroke="rgba(255,225,70,0.72)" stroke-width="1.6"/>
+    <line x1="164.7" y1="177.3" x2="139.3" y2="202.7" stroke="rgba(255,225,70,0.72)" stroke-width="1.6"/>
+    <line x1="135"  y1="183"  x2="169"  y2="197"  stroke="rgba(255,225,70,0.5)"  stroke-width="1.2"/>
+    <line x1="135"  y1="197"  x2="169"  y2="183"  stroke="rgba(255,225,70,0.5)"  stroke-width="1.2"/>
+    <circle cx="152" cy="190" r="7.5" fill="none" stroke="rgba(255,215,60,0.4)" stroke-width="1"/>
+  </g>
+  <circle cx="152" cy="190" r="5"   fill="#050310" stroke="url(#llgi)" stroke-width="1.4"/>
+  <circle cx="152" cy="190" r="2.5" fill="url(#llgi)"/>
+  <path d="M136 181 Q152 174 168 181" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
+  <path d="M145 174 L159 174" stroke="#DD1100" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="152" cy="190" r="10" fill="none" stroke="rgba(255,80,0,0.1)" stroke-width="1.5"/>
+
+
+</svg>
+  </div>
+  <div class="launch-title" id="launchTitle">IMEV</div>
+  <div class="launch-sub">Inspección Vehicular · Iniciando sistema…</div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     LOGIN SCREEN
+══════════════════════════════════════════════════════════════ -->
+<div class="screen" id="scrLogin">
+  <main class="login-wrap">
+    <div class="shield-wrap">
+      <svg class="shield-svg-login" id="loginShield" viewBox="0 0 200 240" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Outer gold border gradient — multi-stop for metallic bevel -->
+    <linearGradient id="slgo" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%"   stop-color="#FFF0A0"/>
+      <stop offset="15%"  stop-color="#E8C040"/>
+      <stop offset="35%"  stop-color="#C9A84C"/>
+      <stop offset="55%"  stop-color="#8B6914"/>
+      <stop offset="75%"  stop-color="#D4A830"/>
+      <stop offset="90%"  stop-color="#F0D080"/>
+      <stop offset="100%" stop-color="#9A7420"/>
+    </linearGradient>
+    <!-- Inner gold gradient (lighter center) -->
+    <linearGradient id="slgi" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%"   stop-color="#F0D080"/>
+      <stop offset="40%"  stop-color="#C9A84C"/>
+      <stop offset="100%" stop-color="#8B6914"/>
+    </linearGradient>
+    <!-- Shield body dark fill -->
+    <linearGradient id="slgb" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%"   stop-color="#18182C"/>
+      <stop offset="40%"  stop-color="#0E0E1A"/>
+      <stop offset="100%" stop-color="#050508"/>
+    </linearGradient>
+    <!-- Gloss highlight top of shield -->
+    <radialGradient id="slgh" cx="50%" cy="18%" r="55%">
+      <stop offset="0%"   stop-color="rgba(255,255,255,0.14)"/>
+      <stop offset="60%"  stop-color="rgba(255,255,255,0.04)"/>
+      <stop offset="100%" stop-color="rgba(0,0,0,0)"/>
+    </radialGradient>
+    <!-- Car body gradient -->
+    <linearGradient id="slgc" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%"   stop-color="#FFE090"/>
+      <stop offset="40%"  stop-color="#D4A830"/>
+      <stop offset="100%" stop-color="#8B6914"/>
+    </linearGradient>
+    <!-- Glow filter -->
+    <filter id="slgf" x="-25%" y="-25%" width="150%" height="150%">
+      <feGaussianBlur stdDeviation="2.8" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <!-- Strong glow for car -->
+    <filter id="slgf2" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- ── OUTER SHIELD (gold border) ── -->
+  <!-- Shield shape: flat top with angled upper sides, straight sides, pointed bottom -->
+  <path d="M100 6
+           L188 32
+           L188 128
+           Q188 190 100 222
+           Q12  190 12  128
+           L12  32 Z"
+        fill="url(#slgo)" filter="url(#slgf)"/>
+
+  <!-- ── SECOND BORDER LAYER (dark, inset) ── -->
+  <path d="M100 12
+           L182 36
+           L182 126
+           Q182 184 100 216
+           Q18  184 18  126
+           L18  36 Z"
+        fill="#0A0A14"/>
+
+  <!-- ── THIRD LAYER (thin gold inner line) ── -->
+  <path d="M100 16
+           L178 38
+           L178 124
+           Q178 180 100 212
+           Q22  180 22  124
+           L22  38 Z"
+        fill="url(#slgb)"/>
+
+  <!-- ── GLOSS OVERLAY ── -->
+  <path d="M100 16
+           L178 38
+           L178 124
+           Q178 180 100 212
+           Q22  180 22  124
+           L22  38 Z"
+        fill="url(#slgh)"/>
+
+  <!-- ── GOLD INNER BORDER LINE ── -->
+  <path d="M100 20
+           L174 41
+           L174 123
+           Q174 176 100 208
+           Q26  176 26  123
+           L26  41 Z"
+        fill="none" stroke="url(#slgi)" stroke-width="1.8" opacity="0.55"/>
+
+  <!-- ── HORIZONTAL DIVIDER (upper third) ── -->
+  <line x1="32" y1="104" x2="168" y2="104"
+        stroke="url(#slgi)" stroke-width="1.4" opacity="0.5"/>
+
+  <!-- ── IMEV TEXT ── -->
+  <text x="100" y="82"
+        text-anchor="middle"
+        font-family="Rajdhani,Georgia,Arial,sans-serif"
+        font-size="30" font-weight="700" letter-spacing="7"
+        fill="url(#slgi)"
+        filter="url(#slgf)">IMEV</text>
+
+
+
+
+  <!-- ══ AUTO DEPORTIVO — VISTA LATERAL PERFIL ══ -->
+
+  <!-- Ground reflection / shadow -->
+  <ellipse cx="102" cy="197" rx="76" ry="6" fill="rgba(0,0,0,0.55)"/>
+  <!-- Subtle ground glow -->
+  <ellipse cx="102" cy="197" rx="60" ry="4" fill="rgba(201,168,76,0.08)"/>
+
+  <!-- ── REAR SPOILER / WING ── -->
+  <!-- Spoiler stand left -->
+  <rect x="148" y="134" width="4" height="16" rx="1.5" fill="url(#slgi)" opacity="0.95"/>
+  <!-- Spoiler stand right -->
+  <rect x="162" y="134" width="4" height="16" rx="1.5" fill="url(#slgi)" opacity="0.95"/>
+  <!-- Main wing plane -->
+  <path d="M142 130 L176 125 L177 133 L142 138 Z"
+        fill="url(#slgc)" filter="url(#slgf)" opacity="0.98"/>
+  <!-- Second flap -->
+  <path d="M144 138 L176 133 L176 137 L144 142 Z"
+        fill="url(#slgi)" opacity="0.55"/>
+  <!-- End plates -->
+  <rect x="141" y="128" width="4" height="14" rx="1.5" fill="url(#slgi)" opacity="0.9"/>
+  <rect x="175" y="123" width="4" height="17" rx="1.5" fill="url(#slgi)" opacity="0.9"/>
+
+  <!-- ── MAIN BODY — ultra-low supercar wedge ── -->
+  <!-- Outer glow / stroke body -->
+  <path d="M24 188
+           L24 172
+           Q26 160 36 156
+           L58 148
+           Q70 128 84 120
+           L128 118
+           Q148 118 160 132
+           L172 144
+           Q180 148 181 156
+           L181 188 Z"
+        fill="url(#slgc)" opacity="0.88" filter="url(#slgf2)"/>
+
+  <!-- Dark body fill -->
+  <path d="M26 188
+           L26 174
+           Q28 163 38 159
+           L59 151
+           Q71 132 85 124
+           L127 122
+           Q146 122 158 135
+           L170 147
+           Q177 151 178 158
+           L178 188 Z"
+        fill="rgba(7,5,16,0.93)"/>
+
+  <!-- ── BODY CHARACTER LINE (Lamborghini sharp crease) ── -->
+  <path d="M38 162 L60 155 L85 148 L130 148 L155 155 L170 165"
+        fill="none" stroke="url(#slgi)" stroke-width="1.4" opacity="0.55"/>
+  <!-- Lower crease -->
+  <path d="M34 174 L60 168 L130 166 L165 170 L174 175"
+        fill="none" stroke="rgba(240,208,128,0.3)" stroke-width="0.9"/>
+
+  <!-- ── ROOFLINE / CABIN — very flat, supercar greenhouse ── -->
+  <!-- Roof structure -->
+  <path d="M80 152 L88 124 L94 120 L128 120 L140 128 L152 145 L80 152 Z"
+        fill="rgba(10,8,22,0.96)" stroke="url(#slgi)" stroke-width="1.3"/>
+
+  <!-- A-pillar (very steep rake — Lamborghini) -->
+  <path d="M80 152 L88 124" fill="none" stroke="url(#slgi)" stroke-width="1.6" opacity="0.8"/>
+  <!-- C-pillar -->
+  <path d="M152 145 L140 128" fill="none" stroke="url(#slgi)" stroke-width="1.2" opacity="0.7"/>
+
+  <!-- Main windshield — near-flat -->
+  <path d="M83 150 L90 126 L122 124 L136 145 Z"
+        fill="rgba(12,25,75,0.92)" stroke="url(#slgi)" stroke-width="1"/>
+  <!-- Windshield inner glare (diagonal streak) -->
+  <path d="M87 148 L93 128 L106 126 L113 145 Z"
+        fill="rgba(255,255,255,0.055)"/>
+  <path d="M91 128 L102 125" stroke="rgba(255,255,255,0.12)" stroke-width="1.2" stroke-linecap="round"/>
+
+  <!-- Rear window -->
+  <path d="M136 145 L142 132 L154 138 L156 148 Z"
+        fill="rgba(12,25,75,0.88)" stroke="url(#slgi)" stroke-width="0.9"/>
+
+  <!-- Door panel -->
+  <path d="M60 157 L80 152 L136 149 L156 154 L154 166 L61 168 Z"
+        fill="rgba(20,16,40,0.4)" stroke="rgba(240,208,128,0.18)" stroke-width="0.8"/>
+
+  <!-- Door handle (flush, thin) -->
+  <rect x="108" y="154" width="22" height="3.5" rx="1.75"
+        fill="url(#slgc)" opacity="0.9"/>
+
+  <!-- ── HOOD DETAILS ── -->
+  <!-- Hood center spine -->
+  <path d="M85 148 L90 126" fill="none" stroke="rgba(240,208,128,0.25)" stroke-width="1"/>
+  <!-- Hood vent slats -->
+  <line x1="72" y1="148" x2="80" y2="136" stroke="url(#slgi)" stroke-width="1" opacity="0.35"/>
+  <line x1="67" y1="152" x2="74" y2="142" stroke="url(#slgi)" stroke-width="0.9" opacity="0.3"/>
+  <line x1="62" y1="155" x2="68" y2="147" stroke="url(#slgi)" stroke-width="0.8" opacity="0.25"/>
+
+  <!-- ── FRONT HEADLIGHT — angular LED cluster ── -->
+  <!-- Outer housing -->
+  <path d="M24 164 L38 158 L44 155 L48 162 L44 170 L26 172 Z"
+        fill="rgba(255,240,160,0.9)" stroke="url(#slgi)" stroke-width="1"
+        filter="url(#slgf)"/>
+  <!-- DRL top strip -->
+  <path d="M26 160 L46 154"
+        stroke="rgba(255,245,130,0.98)" stroke-width="2.8" stroke-linecap="square"/>
+  <!-- DRL lower strip -->
+  <path d="M27 163 L45 158"
+        stroke="rgba(255,220,70,0.6)" stroke-width="1.4" stroke-linecap="square"/>
+  <!-- Main bulb -->
+  <circle cx="38" cy="164" r="5" fill="rgba(255,235,120,0.35)"/>
+  <circle cx="38" cy="164" r="3" fill="rgba(255,245,160,0.75)"/>
+
+  <!-- ── FRONT BUMPER + SPLITTER ── -->
+  <!-- Bumper chin -->
+  <path d="M24 170 L18 172 L16 178 L26 182 L40 182"
+        fill="rgba(8,6,18,0.8)" stroke="url(#slgi)" stroke-width="1.2"/>
+  <!-- Carbon splitter plate -->
+  <path d="M18 176 L14 176 L12 181 L22 184 L34 184"
+        fill="rgba(240,208,128,0.12)" stroke="url(#slgi)" stroke-width="1.4"/>
+  <!-- Splitter fins -->
+  <line x1="16" y1="177" x2="20" y2="183" stroke="url(#slgi)" stroke-width="0.8" opacity="0.5"/>
+  <line x1="20" y1="176" x2="24" y2="183" stroke="url(#slgi)" stroke-width="0.8" opacity="0.5"/>
+  <line x1="24" y1="176" x2="27" y2="183" stroke="url(#slgi)" stroke-width="0.7" opacity="0.4"/>
+
+  <!-- Front grille -->
+  <path d="M40 167 L56 162 L58 170 L42 175 Z"
+        fill="rgba(0,0,0,0.88)" stroke="url(#slgi)" stroke-width="0.9"/>
+  <line x1="42" y1="167" x2="41" y2="174" stroke="url(#slgi)" stroke-width="0.6" opacity="0.45"/>
+  <line x1="46" y1="166" x2="45" y2="173" stroke="url(#slgi)" stroke-width="0.6" opacity="0.45"/>
+  <line x1="50" y1="165" x2="49" y2="173" stroke="url(#slgi)" stroke-width="0.6" opacity="0.4"/>
+  <line x1="54" y1="164" x2="53" y2="172" stroke="url(#slgi)" stroke-width="0.6" opacity="0.35"/>
+
+  <!-- ── REAR LIGHTS — sharp bar (Ferrari/Lambo LED) ── -->
+  <path d="M176 150 L184 153 L184 168 L176 168 Z"
+        fill="rgba(200,12,8,0.95)" filter="url(#slgf)"/>
+  <!-- LED detail horizontal bars -->
+  <line x1="177" y1="153" x2="183" y2="155" stroke="rgba(255,60,40,0.9)" stroke-width="1.4"/>
+  <line x1="177" y1="157" x2="183" y2="158" stroke="rgba(255,60,40,0.7)" stroke-width="1.1"/>
+  <line x1="177" y1="161" x2="183" y2="162" stroke="rgba(255,60,40,0.6)" stroke-width="1"/>
+  <line x1="177" y1="165" x2="183" y2="166" stroke="rgba(255,60,40,0.5)" stroke-width="0.9"/>
+  <!-- Upper rear light strip -->
+  <path d="M162 144 L176 150" stroke="rgba(255,50,30,0.8)" stroke-width="2.2" stroke-linecap="square"/>
+
+  <!-- ── REAR DIFFUSER ── -->
+  <path d="M150 174 L178 170 L182 181 L146 184 Z"
+        fill="rgba(0,0,0,0.85)" stroke="url(#slgi)" stroke-width="1"/>
+  <line x1="154" y1="174" x2="151" y2="183" stroke="url(#slgi)" stroke-width="0.7" opacity="0.5"/>
+  <line x1="160" y1="173" x2="157" y2="183" stroke="url(#slgi)" stroke-width="0.7" opacity="0.5"/>
+  <line x1="166" y1="172" x2="163" y2="182" stroke="url(#slgi)" stroke-width="0.7" opacity="0.45"/>
+  <line x1="172" y1="171" x2="169" y2="181" stroke="url(#slgi)" stroke-width="0.7" opacity="0.4"/>
+
+  <!-- Dual exhaust pipes -->
+  <rect x="151" y="176" width="9" height="5" rx="2.5"
+        fill="#0d0d18" stroke="url(#slgi)" stroke-width="1"/>
+  <rect x="162" y="176" width="9" height="5" rx="2.5"
+        fill="#0d0d18" stroke="url(#slgi)" stroke-width="1"/>
+  <!-- Exhaust heat glow -->
+  <ellipse cx="155" cy="178" rx="4" ry="2.5" fill="rgba(255,120,0,0.18)"/>
+  <ellipse cx="166" cy="178" rx="4" ry="2.5" fill="rgba(255,120,0,0.18)"/>
+
+  <!-- Side skirt / ground effect -->
+  <path d="M36 180 L172 178 L178 183 L30 185 Z"
+        fill="rgba(8,6,18,0.7)" stroke="url(#slgi)" stroke-width="0.8" opacity="0.6"/>
+
+  <!-- ── FRONT WHEEL ARCH ── -->
+  <path d="M40 188 Q36 162 56 157 Q78 152 82 178 L82 188 Z"
+        fill="rgba(4,3,10,0.96)" stroke="url(#slgc)" stroke-width="1.5"/>
+  <!-- ── REAR WHEEL ARCH ── -->
+  <path d="M128 188 Q126 156 150 152 Q174 149 176 176 L176 188 Z"
+        fill="rgba(4,3,10,0.96)" stroke="url(#slgc)" stroke-width="1.5"/>
+
+  <!-- ── FRONT WHEEL ── -->
+  <!-- Tyre -->
+  <circle cx="62" cy="190" r="17" fill="#060410" stroke="url(#slgo)" stroke-width="2.6"/>
+  <!-- Rim face -->
+  <circle cx="62" cy="190" r="12" fill="url(#slgc)" opacity="0.8"/>
+  <!-- 10-spoke Y-design (Lamborghini Nerosei) -->
+  <g>
+    <!-- Main 5 spokes -->
+    <line x1="62" y1="173" x2="62" y2="207" stroke="rgba(255,225,70,0.9)"  stroke-width="2"/>
+    <line x1="45"  y1="190" x2="79"  y2="190" stroke="rgba(255,225,70,0.9)"  stroke-width="2"/>
+    <line x1="50.5" y1="178.5" x2="73.5" y2="201.5" stroke="rgba(255,225,70,0.72)" stroke-width="1.6"/>
+    <line x1="73.5" y1="178.5" x2="50.5" y2="201.5" stroke="rgba(255,225,70,0.72)" stroke-width="1.6"/>
+    <line x1="47"  y1="183"  x2="77"  y2="197"  stroke="rgba(255,225,70,0.5)"  stroke-width="1.2"/>
+    <line x1="47"  y1="197"  x2="77"  y2="183"  stroke="rgba(255,225,70,0.5)"  stroke-width="1.2"/>
+    <!-- Inner ring -->
+    <circle cx="62" cy="190" r="7" fill="none" stroke="rgba(255,215,60,0.4)" stroke-width="1"/>
+  </g>
+  <!-- Center cap -->
+  <circle cx="62" cy="190" r="5"   fill="#050310" stroke="url(#slgi)" stroke-width="1.4"/>
+  <circle cx="62" cy="190" r="2.5" fill="url(#slgi)"/>
+  <!-- Tyre brand line -->
+  <path d="M47 181 Q62 174 77 181" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
+  <!-- Brake caliper -->
+  <path d="M55 174 L69 174" stroke="#DD1100" stroke-width="4" stroke-linecap="round"/>
+  <!-- Brake disc shimmer -->
+  <circle cx="62" cy="190" r="9.5" fill="none" stroke="rgba(255,80,0,0.1)" stroke-width="1.5"/>
+
+  <!-- ── REAR WHEEL (slightly wider) ── -->
+  <circle cx="152" cy="190" r="18" fill="#060410" stroke="url(#slgo)" stroke-width="2.6"/>
+  <circle cx="152" cy="190" r="12.5" fill="url(#slgc)" opacity="0.8"/>
+  <g>
+    <line x1="152" y1="172" x2="152" y2="208" stroke="rgba(255,225,70,0.9)"  stroke-width="2"/>
+    <line x1="134" y1="190" x2="170" y2="190" stroke="rgba(255,225,70,0.9)"  stroke-width="2"/>
+    <line x1="139.3" y1="177.3" x2="164.7" y2="202.7" stroke="rgba(255,225,70,0.72)" stroke-width="1.6"/>
+    <line x1="164.7" y1="177.3" x2="139.3" y2="202.7" stroke="rgba(255,225,70,0.72)" stroke-width="1.6"/>
+    <line x1="135"  y1="183"  x2="169"  y2="197"  stroke="rgba(255,225,70,0.5)"  stroke-width="1.2"/>
+    <line x1="135"  y1="197"  x2="169"  y2="183"  stroke="rgba(255,225,70,0.5)"  stroke-width="1.2"/>
+    <circle cx="152" cy="190" r="7.5" fill="none" stroke="rgba(255,215,60,0.4)" stroke-width="1"/>
+  </g>
+  <circle cx="152" cy="190" r="5"   fill="#050310" stroke="url(#slgi)" stroke-width="1.4"/>
+  <circle cx="152" cy="190" r="2.5" fill="url(#slgi)"/>
+  <path d="M136 181 Q152 174 168 181" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
+  <path d="M145 174 L159 174" stroke="#DD1100" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="152" cy="190" r="10" fill="none" stroke="rgba(255,80,0,0.1)" stroke-width="1.5"/>
+
+
+</svg>
+      <div class="brand-name">IMEV</div>
+      <div class="brand-sub">Inspección Vehicular</div>
+    </div>
+
+    <div class="card">
+      <div class="card-corner cc-tl"></div><div class="card-corner cc-tr"></div>
+      <div class="card-corner cc-bl"></div><div class="card-corner cc-br"></div>
+      <div class="card-title">Acceso al Sistema</div>
+
+      <div class="field-group">
+        <label class="field-label" for="inp-u">Usuario</label>
+        <div class="field-wrap">
+          <span class="field-icon">👤</span>
+          <input type="text" id="inp-u" class="field-inp" placeholder="Ingrese su usuario"
+                 autocomplete="username" spellcheck="false"/>
+        </div>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label" for="inp-p">Contraseña</label>
+        <div class="field-wrap">
+          <span class="field-icon">🔒</span>
+          <input type="password" id="inp-p" class="field-inp" placeholder="Ingrese su contraseña"
+                 autocomplete="current-password"/>
+          <button type="button" class="pass-toggle" id="passToggle">👁</button>
+        </div>
+        <p class="error-msg" id="errMsg" role="alert">⚠ Usuario o contraseña incorrectos</p>
+      </div>
+
+      <button type="button" class="btn-login" id="loginBtn">
+        <span class="idle">INGRESAR</span>
+        <span class="loading">⟳ Verificando…</span>
+      </button>
+    </div>
+    <div class="login-footer">© 2025 IMEV · Sistema de Inspección Vehicular</div>
+  </main>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     APP SCREEN
+══════════════════════════════════════════════════════════════ -->
+<div class="screen hidden gone" id="scrApp">
+
+  <!-- NAV -->
+  <nav class="top-nav">
+    <a class="nav-logo" onclick="showTab('u');return false;" href="#">
+      <svg class="nav-shield-mini" viewBox="0 0 200 240" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="nmgo" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF0A0"/><stop offset="20%" stop-color="#D4A830"/>
+      <stop offset="55%" stop-color="#8B6914"/><stop offset="80%" stop-color="#F0D080"/>
+      <stop offset="100%" stop-color="#9A7420"/>
+    </linearGradient>
+    <linearGradient id="nmgi" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F0D080"/><stop offset="50%" stop-color="#C9A84C"/><stop offset="100%" stop-color="#8B6914"/>
+    </linearGradient>
+    <linearGradient id="nmgb" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#18182C"/><stop offset="100%" stop-color="#050508"/>
+    </linearGradient>
+  </defs>
+  <path d="M100 6 L188 32 L188 128 Q188 190 100 222 Q12 190 12 128 L12 32 Z" fill="url(#nmgo)"/>
+  <path d="M100 14 L180 37 L180 126 Q180 183 100 214 Q20 183 20 126 L20 37 Z" fill="#0A0A14"/>
+  <path d="M100 18 L176 40 L176 124 Q176 178 100 210 Q24 178 24 124 L24 40 Z" fill="url(#nmgb)"/>
+  <path d="M100 22 L172 42 L172 122 Q172 173 100 205 Q28 173 28 122 L28 42 Z" fill="none" stroke="url(#nmgi)" stroke-width="1.2" opacity="0.5"/>
+  <line x1="32" y1="104" x2="168" y2="104" stroke="url(#nmgi)" stroke-width="1.2" opacity="0.45"/>
+  <text x="100" y="82" text-anchor="middle" font-family="Rajdhani,sans-serif" font-size="28" font-weight="700" letter-spacing="6" fill="url(#nmgi)">IMEV</text>
+
+
+
+  <!-- ══ AUTO DEPORTIVO — VISTA LATERAL PERFIL ══ -->
+
+  <!-- Ground reflection / shadow -->
+  <ellipse cx="102" cy="197" rx="76" ry="6" fill="rgba(0,0,0,0.55)"/>
+  <!-- Subtle ground glow -->
+  <ellipse cx="102" cy="197" rx="60" ry="4" fill="rgba(201,168,76,0.08)"/>
+
+  <!-- ── REAR SPOILER / WING ── -->
+  <!-- Spoiler stand left -->
+  <rect x="148" y="134" width="4" height="16" rx="1.5" fill="url(#nmgi)" opacity="0.95"/>
+  <!-- Spoiler stand right -->
+  <rect x="162" y="134" width="4" height="16" rx="1.5" fill="url(#nmgi)" opacity="0.95"/>
+  <!-- Main wing plane -->
+  <path d="M142 130 L176 125 L177 133 L142 138 Z"
+        fill="url(#nmgc)" filter="url(#nmgf)" opacity="0.98"/>
+  <!-- Second flap -->
+  <path d="M144 138 L176 133 L176 137 L144 142 Z"
+        fill="url(#nmgi)" opacity="0.55"/>
+  <!-- End plates -->
+  <rect x="141" y="128" width="4" height="14" rx="1.5" fill="url(#nmgi)" opacity="0.9"/>
+  <rect x="175" y="123" width="4" height="17" rx="1.5" fill="url(#nmgi)" opacity="0.9"/>
+
+  <!-- ── MAIN BODY — ultra-low supercar wedge ── -->
+  <!-- Outer glow / stroke body -->
+  <path d="M24 188
+           L24 172
+           Q26 160 36 156
+           L58 148
+           Q70 128 84 120
+           L128 118
+           Q148 118 160 132
+           L172 144
+           Q180 148 181 156
+           L181 188 Z"
+        fill="url(#nmgc)" opacity="0.88" filter="url(#nmgf2)"/>
+
+  <!-- Dark body fill -->
+  <path d="M26 188
+           L26 174
+           Q28 163 38 159
+           L59 151
+           Q71 132 85 124
+           L127 122
+           Q146 122 158 135
+           L170 147
+           Q177 151 178 158
+           L178 188 Z"
+        fill="rgba(7,5,16,0.93)"/>
+
+  <!-- ── BODY CHARACTER LINE (Lamborghini sharp crease) ── -->
+  <path d="M38 162 L60 155 L85 148 L130 148 L155 155 L170 165"
+        fill="none" stroke="url(#nmgi)" stroke-width="1.4" opacity="0.55"/>
+  <!-- Lower crease -->
+  <path d="M34 174 L60 168 L130 166 L165 170 L174 175"
+        fill="none" stroke="rgba(240,208,128,0.3)" stroke-width="0.9"/>
+
+  <!-- ── ROOFLINE / CABIN — very flat, supercar greenhouse ── -->
+  <!-- Roof structure -->
+  <path d="M80 152 L88 124 L94 120 L128 120 L140 128 L152 145 L80 152 Z"
+        fill="rgba(10,8,22,0.96)" stroke="url(#nmgi)" stroke-width="1.3"/>
+
+  <!-- A-pillar (very steep rake — Lamborghini) -->
+  <path d="M80 152 L88 124" fill="none" stroke="url(#nmgi)" stroke-width="1.6" opacity="0.8"/>
+  <!-- C-pillar -->
+  <path d="M152 145 L140 128" fill="none" stroke="url(#nmgi)" stroke-width="1.2" opacity="0.7"/>
+
+  <!-- Main windshield — near-flat -->
+  <path d="M83 150 L90 126 L122 124 L136 145 Z"
+        fill="rgba(12,25,75,0.92)" stroke="url(#nmgi)" stroke-width="1"/>
+  <!-- Windshield inner glare (diagonal streak) -->
+  <path d="M87 148 L93 128 L106 126 L113 145 Z"
+        fill="rgba(255,255,255,0.055)"/>
+  <path d="M91 128 L102 125" stroke="rgba(255,255,255,0.12)" stroke-width="1.2" stroke-linecap="round"/>
+
+  <!-- Rear window -->
+  <path d="M136 145 L142 132 L154 138 L156 148 Z"
+        fill="rgba(12,25,75,0.88)" stroke="url(#nmgi)" stroke-width="0.9"/>
+
+  <!-- Door panel -->
+  <path d="M60 157 L80 152 L136 149 L156 154 L154 166 L61 168 Z"
+        fill="rgba(20,16,40,0.4)" stroke="rgba(240,208,128,0.18)" stroke-width="0.8"/>
+
+  <!-- Door handle (flush, thin) -->
+  <rect x="108" y="154" width="22" height="3.5" rx="1.75"
+        fill="url(#nmgc)" opacity="0.9"/>
+
+  <!-- ── HOOD DETAILS ── -->
+  <!-- Hood center spine -->
+  <path d="M85 148 L90 126" fill="none" stroke="rgba(240,208,128,0.25)" stroke-width="1"/>
+  <!-- Hood vent slats -->
+  <line x1="72" y1="148" x2="80" y2="136" stroke="url(#nmgi)" stroke-width="1" opacity="0.35"/>
+  <line x1="67" y1="152" x2="74" y2="142" stroke="url(#nmgi)" stroke-width="0.9" opacity="0.3"/>
+  <line x1="62" y1="155" x2="68" y2="147" stroke="url(#nmgi)" stroke-width="0.8" opacity="0.25"/>
+
+  <!-- ── FRONT HEADLIGHT — angular LED cluster ── -->
+  <!-- Outer housing -->
+  <path d="M24 164 L38 158 L44 155 L48 162 L44 170 L26 172 Z"
+        fill="rgba(255,240,160,0.9)" stroke="url(#nmgi)" stroke-width="1"
+        filter="url(#nmgf)"/>
+  <!-- DRL top strip -->
+  <path d="M26 160 L46 154"
+        stroke="rgba(255,245,130,0.98)" stroke-width="2.8" stroke-linecap="square"/>
+  <!-- DRL lower strip -->
+  <path d="M27 163 L45 158"
+        stroke="rgba(255,220,70,0.6)" stroke-width="1.4" stroke-linecap="square"/>
+  <!-- Main bulb -->
+  <circle cx="38" cy="164" r="5" fill="rgba(255,235,120,0.35)"/>
+  <circle cx="38" cy="164" r="3" fill="rgba(255,245,160,0.75)"/>
+
+  <!-- ── FRONT BUMPER + SPLITTER ── -->
+  <!-- Bumper chin -->
+  <path d="M24 170 L18 172 L16 178 L26 182 L40 182"
+        fill="rgba(8,6,18,0.8)" stroke="url(#nmgi)" stroke-width="1.2"/>
+  <!-- Carbon splitter plate -->
+  <path d="M18 176 L14 176 L12 181 L22 184 L34 184"
+        fill="rgba(240,208,128,0.12)" stroke="url(#nmgi)" stroke-width="1.4"/>
+  <!-- Splitter fins -->
+  <line x1="16" y1="177" x2="20" y2="183" stroke="url(#nmgi)" stroke-width="0.8" opacity="0.5"/>
+  <line x1="20" y1="176" x2="24" y2="183" stroke="url(#nmgi)" stroke-width="0.8" opacity="0.5"/>
+  <line x1="24" y1="176" x2="27" y2="183" stroke="url(#nmgi)" stroke-width="0.7" opacity="0.4"/>
+
+  <!-- Front grille -->
+  <path d="M40 167 L56 162 L58 170 L42 175 Z"
+        fill="rgba(0,0,0,0.88)" stroke="url(#nmgi)" stroke-width="0.9"/>
+  <line x1="42" y1="167" x2="41" y2="174" stroke="url(#nmgi)" stroke-width="0.6" opacity="0.45"/>
+  <line x1="46" y1="166" x2="45" y2="173" stroke="url(#nmgi)" stroke-width="0.6" opacity="0.45"/>
+  <line x1="50" y1="165" x2="49" y2="173" stroke="url(#nmgi)" stroke-width="0.6" opacity="0.4"/>
+  <line x1="54" y1="164" x2="53" y2="172" stroke="url(#nmgi)" stroke-width="0.6" opacity="0.35"/>
+
+  <!-- ── REAR LIGHTS — sharp bar (Ferrari/Lambo LED) ── -->
+  <path d="M176 150 L184 153 L184 168 L176 168 Z"
+        fill="rgba(200,12,8,0.95)" filter="url(#nmgf)"/>
+  <!-- LED detail horizontal bars -->
+  <line x1="177" y1="153" x2="183" y2="155" stroke="rgba(255,60,40,0.9)" stroke-width="1.4"/>
+  <line x1="177" y1="157" x2="183" y2="158" stroke="rgba(255,60,40,0.7)" stroke-width="1.1"/>
+  <line x1="177" y1="161" x2="183" y2="162" stroke="rgba(255,60,40,0.6)" stroke-width="1"/>
+  <line x1="177" y1="165" x2="183" y2="166" stroke="rgba(255,60,40,0.5)" stroke-width="0.9"/>
+  <!-- Upper rear light strip -->
+  <path d="M162 144 L176 150" stroke="rgba(255,50,30,0.8)" stroke-width="2.2" stroke-linecap="square"/>
+
+  <!-- ── REAR DIFFUSER ── -->
+  <path d="M150 174 L178 170 L182 181 L146 184 Z"
+        fill="rgba(0,0,0,0.85)" stroke="url(#nmgi)" stroke-width="1"/>
+  <line x1="154" y1="174" x2="151" y2="183" stroke="url(#nmgi)" stroke-width="0.7" opacity="0.5"/>
+  <line x1="160" y1="173" x2="157" y2="183" stroke="url(#nmgi)" stroke-width="0.7" opacity="0.5"/>
+  <line x1="166" y1="172" x2="163" y2="182" stroke="url(#nmgi)" stroke-width="0.7" opacity="0.45"/>
+  <line x1="172" y1="171" x2="169" y2="181" stroke="url(#nmgi)" stroke-width="0.7" opacity="0.4"/>
+
+  <!-- Dual exhaust pipes -->
+  <rect x="151" y="176" width="9" height="5" rx="2.5"
+        fill="#0d0d18" stroke="url(#nmgi)" stroke-width="1"/>
+  <rect x="162" y="176" width="9" height="5" rx="2.5"
+        fill="#0d0d18" stroke="url(#nmgi)" stroke-width="1"/>
+  <!-- Exhaust heat glow -->
+  <ellipse cx="155" cy="178" rx="4" ry="2.5" fill="rgba(255,120,0,0.18)"/>
+  <ellipse cx="166" cy="178" rx="4" ry="2.5" fill="rgba(255,120,0,0.18)"/>
+
+  <!-- Side skirt / ground effect -->
+  <path d="M36 180 L172 178 L178 183 L30 185 Z"
+        fill="rgba(8,6,18,0.7)" stroke="url(#nmgi)" stroke-width="0.8" opacity="0.6"/>
+
+  <!-- ── FRONT WHEEL ARCH ── -->
+  <path d="M40 188 Q36 162 56 157 Q78 152 82 178 L82 188 Z"
+        fill="rgba(4,3,10,0.96)" stroke="url(#nmgc)" stroke-width="1.5"/>
+  <!-- ── REAR WHEEL ARCH ── -->
+  <path d="M128 188 Q126 156 150 152 Q174 149 176 176 L176 188 Z"
+        fill="rgba(4,3,10,0.96)" stroke="url(#nmgc)" stroke-width="1.5"/>
+
+  <!-- ── FRONT WHEEL ── -->
+  <!-- Tyre -->
+  <circle cx="62" cy="190" r="17" fill="#060410" stroke="url(#nmgo)" stroke-width="2.6"/>
+  <!-- Rim face -->
+  <circle cx="62" cy="190" r="12" fill="url(#nmgc)" opacity="0.8"/>
+  <!-- 10-spoke Y-design (Lamborghini Nerosei) -->
+  <g>
+    <!-- Main 5 spokes -->
+    <line x1="62" y1="173" x2="62" y2="207" stroke="rgba(255,225,70,0.9)"  stroke-width="2"/>
+    <line x1="45"  y1="190" x2="79"  y2="190" stroke="rgba(255,225,70,0.9)"  stroke-width="2"/>
+    <line x1="50.5" y1="178.5" x2="73.5" y2="201.5" stroke="rgba(255,225,70,0.72)" stroke-width="1.6"/>
+    <line x1="73.5" y1="178.5" x2="50.5" y2="201.5" stroke="rgba(255,225,70,0.72)" stroke-width="1.6"/>
+    <line x1="47"  y1="183"  x2="77"  y2="197"  stroke="rgba(255,225,70,0.5)"  stroke-width="1.2"/>
+    <line x1="47"  y1="197"  x2="77"  y2="183"  stroke="rgba(255,225,70,0.5)"  stroke-width="1.2"/>
+    <!-- Inner ring -->
+    <circle cx="62" cy="190" r="7" fill="none" stroke="rgba(255,215,60,0.4)" stroke-width="1"/>
+  </g>
+  <!-- Center cap -->
+  <circle cx="62" cy="190" r="5"   fill="#050310" stroke="url(#nmgi)" stroke-width="1.4"/>
+  <circle cx="62" cy="190" r="2.5" fill="url(#nmgi)"/>
+  <!-- Tyre brand line -->
+  <path d="M47 181 Q62 174 77 181" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
+  <!-- Brake caliper -->
+  <path d="M55 174 L69 174" stroke="#DD1100" stroke-width="4" stroke-linecap="round"/>
+  <!-- Brake disc shimmer -->
+  <circle cx="62" cy="190" r="9.5" fill="none" stroke="rgba(255,80,0,0.1)" stroke-width="1.5"/>
+
+  <!-- ── REAR WHEEL (slightly wider) ── -->
+  <circle cx="152" cy="190" r="18" fill="#060410" stroke="url(#nmgo)" stroke-width="2.6"/>
+  <circle cx="152" cy="190" r="12.5" fill="url(#nmgc)" opacity="0.8"/>
+  <g>
+    <line x1="152" y1="172" x2="152" y2="208" stroke="rgba(255,225,70,0.9)"  stroke-width="2"/>
+    <line x1="134" y1="190" x2="170" y2="190" stroke="rgba(255,225,70,0.9)"  stroke-width="2"/>
+    <line x1="139.3" y1="177.3" x2="164.7" y2="202.7" stroke="rgba(255,225,70,0.72)" stroke-width="1.6"/>
+    <line x1="164.7" y1="177.3" x2="139.3" y2="202.7" stroke="rgba(255,225,70,0.72)" stroke-width="1.6"/>
+    <line x1="135"  y1="183"  x2="169"  y2="197"  stroke="rgba(255,225,70,0.5)"  stroke-width="1.2"/>
+    <line x1="135"  y1="197"  x2="169"  y2="183"  stroke="rgba(255,225,70,0.5)"  stroke-width="1.2"/>
+    <circle cx="152" cy="190" r="7.5" fill="none" stroke="rgba(255,215,60,0.4)" stroke-width="1"/>
+  </g>
+  <circle cx="152" cy="190" r="5"   fill="#050310" stroke="url(#nmgi)" stroke-width="1.4"/>
+  <circle cx="152" cy="190" r="2.5" fill="url(#nmgi)"/>
+  <path d="M136 181 Q152 174 168 181" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
+  <path d="M145 174 L159 174" stroke="#DD1100" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="152" cy="190" r="10" fill="none" stroke="rgba(255,80,0,0.1)" stroke-width="1.5"/>
+
+
+</svg>
+      <div class="nav-title">IMEV</div>
+    </a>
+    <div class="nav-right">
+      <span class="nav-user-badge" id="navUserBadge"></span>
+      <button class="nav-btn" onclick="openDlModal()">⬇ Descargar</button>
+      <button class="nav-btn" id="btnSettings" onclick="showTab('s')">⚙ Config</button>
+      <button class="nav-btn" onclick="doLogout()">↩ Salir</button>
+    </div>
+  </nav>
+
+  <!-- TAB BAR -->
+  <div class="tab-bar">
+    <button class="tab-btn active" id="tab-u" onclick="showTab('u')">🚗 Unidades</button>
+    <button class="tab-btn"        id="tab-h" onclick="showTab('h')">📋 Historial</button>
+    <button class="tab-btn"        id="tab-s" onclick="showTab('s')" style="display:none">⚙ Configuración</button>
+  </div>
+
+  <!-- SYNC STATUS BAR -->
+  <div class="sync-bar" id="syncBar">
+    <div class="sync-bar-info">
+      <span>🔥 Firebase Sync</span>
+      <span class="sync-badge sync-off" id="syncBadge">⬤ Local</span>
+      <span id="syncLastTime" style="font-size:9px;color:rgba(201,168,76,.35)"></span>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center">
+      <button class="sync-btn" onclick="syncNow()" id="syncBtn">↺ Sincronizar</button>
+      <button class="sync-btn" onclick="openSyncConfigModal()" style="border-color:rgba(34,170,85,.3);color:#22FF88">⚙ Config Sync</button>
+    </div>
+  </div>
+
+  <div class="app-body">
+
+    <!-- UNIDADES -->
+    <div id="tabU">
+      <div class="main-content">
+        <div class="date-bar">
+          <div class="date-info">SESIÓN ACTIVA</div>
+          <div class="date-val" id="curDate"></div>
+          <div class="date-info" id="curUserLbl"></div>
+        </div>
+        <div class="sec-hdr"><div class="sec-title">Unidades Registradas</div><div class="sec-line"></div></div>
+        <div class="vehicles-grid" id="vGrid"></div>
+      </div>
+      <div class="fab-container">
+        <button class="fab fab-dl" onclick="openDlModal()"><span>⬇</span><div class="fab-tip">Descargar informe</div></button>
+        <button class="fab fab-add" onclick="openModal('mAddVeh')"><span>+</span><div class="fab-tip">Agregar unidad</div></button>
+      </div>
+    </div>
+
+    <!-- HISTORIAL -->
+    <div id="tabH" style="display:none">
+      <div class="main-content">
+        <div class="sec-hdr"><div class="sec-title">Historial de Inspecciones</div><div class="sec-line"></div></div>
+        <div class="stats-bar">
+          <div class="stat-card"><div class="stat-num" id="stTotal">0</div><div class="stat-lbl">Total</div></div>
+          <div class="stat-card"><div class="stat-num" id="stYear">0</div><div class="stat-lbl">Este año</div></div>
+          <div class="stat-card"><div class="stat-num" id="stMonth">0</div><div class="stat-lbl">Este mes</div></div>
+          <div class="stat-card"><div class="stat-num" id="stWeek">0</div><div class="stat-lbl">Esta semana</div></div>
+        </div>
+        <div class="hist-filters">
+          <select class="hist-sel" id="fYear" onchange="renderHist()"><option value="">Todos los años</option></select>
+          <select class="hist-sel" id="fMonth" onchange="renderHist()">
+            <option value="">Todos los meses</option>
+            <option value="0">Enero</option><option value="1">Febrero</option><option value="2">Marzo</option>
+            <option value="3">Abril</option><option value="4">Mayo</option><option value="5">Junio</option>
+            <option value="6">Julio</option><option value="7">Agosto</option><option value="8">Septiembre</option>
+            <option value="9">Octubre</option><option value="10">Noviembre</option><option value="11">Diciembre</option>
+          </select>
+          <select class="hist-sel" id="fType" onchange="renderHist()">
+            <option value="">Todos los tipos</option>
+            <option value="Vehículo">🚗 Vehículo</option>
+            <option value="Moto">🏍 Moto</option>
+            <option value="Camioneta">🚙 Camioneta</option>
+          </select>
+          <input class="hist-search" id="fSearch" placeholder="🔍 Buscar…" oninput="renderHist()"/>
+        </div>
+        <div class="hist-tree" id="histTree"></div>
+      </div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div id="tabS" style="display:none">
+      <div class="main-content">
+        <div class="sec-hdr"><div class="sec-title">Configuración</div><div class="sec-line"></div></div>
+
+
+        <!-- Sync config shortcut -->
+        <div class="set-section">
+          <div class="set-sec-hdr">
+            <span style="font-size:18px">☁️</span>
+            <span class="set-sec-title">Sincronización Multi-Dispositivo</span>
+          </div>
+          <div class="set-body">
+            <p style="font-size:12px;color:rgba(248,244,232,.55);line-height:1.8;margin-bottom:14px">
+              Firebase de Google sincroniza sus inspecciones, unidades e historial en <strong style="color:var(--gold)">tiempo real</strong> en todos sus dispositivos. Funciona también <strong style="color:#22FF88">sin internet</strong> y sincroniza al reconectarse.
+            </p>
+            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+              <span class="sync-badge sync-off" id="settingsSyncBadge">⬤ Estado: Local</span>
+              <button class="btn-pri" onclick="openSyncConfigModal()" style="padding:10px 20px;font-size:11px;letter-spacing:3px">🔥 CONFIGURAR FIREBASE</button>
+              <button class="btn-sec" onclick="syncNow()" style="padding:10px 20px;font-size:11px;letter-spacing:2px">↺ SINCRONIZAR AHORA</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- My profile -->
+        <div class="set-section">
+          <div class="set-sec-hdr">
+            <span style="font-size:18px">👤</span>
+            <span class="set-sec-title">Mi Perfil</span>
+            <span class="set-sec-badge" id="myRoleBadge"></span>
+          </div>
+          <div class="set-body">
+            <div class="set-row">
+              <div class="set-field">
+                <label class="set-label">Nombre completo</label>
+                <input class="set-inp" id="setName" placeholder="Nombre"/>
+              </div>
+              <div class="set-field">
+                <label class="set-label">Usuario (login)</label>
+                <input class="set-inp" id="setUser" placeholder="usuario" autocomplete="off"/>
+              </div>
+            </div>
+            <div class="set-row">
+              <div class="set-field">
+                <label class="set-label">Contraseña actual</label>
+                <input class="set-inp" type="password" id="setPassOld" placeholder="••••••••" autocomplete="off"/>
+              </div>
+              <div class="set-field">
+                <label class="set-label">Nueva contraseña</label>
+                <input class="set-inp" type="password" id="setPassNew" placeholder="Nueva contraseña" autocomplete="off"/>
+              </div>
+            </div>
+            <button class="btn-pri" onclick="saveMyProfile()" style="padding:11px 24px;font-size:11px;letter-spacing:3px">GUARDAR CAMBIOS</button>
+          </div>
+        </div>
+
+        <!-- User management (host only) -->
+        <div class="set-section" id="secUserMgmt" style="display:none">
+          <div class="set-sec-hdr">
+            <span style="font-size:18px">🛡</span>
+            <span class="set-sec-title">Gestión de Usuarios</span>
+            <span class="set-sec-badge host">ANFITRIÓN</span>
+          </div>
+          <div class="set-body">
+            <div style="margin-bottom:18px;padding:14px;background:rgba(201,168,76,.04);border:1px solid rgba(201,168,76,.12);border-radius:2px;">
+              <div style="font-size:9px;letter-spacing:3px;color:rgba(201,168,76,.6);text-transform:uppercase;margin-bottom:12px;">➕ Crear nuevo usuario</div>
+              <div class="set-row">
+                <div class="set-field"><label class="set-label">Nombre completo</label><input class="set-inp" id="newName" placeholder="Nombre"/></div>
+                <div class="set-field"><label class="set-label">Usuario (login)</label><input class="set-inp" id="newUser" placeholder="usuario" autocomplete="off"/></div>
+              </div>
+              <div class="set-row">
+                <div class="set-field"><label class="set-label">Contraseña</label><input class="set-inp" type="password" id="newPass" placeholder="Contraseña" autocomplete="off"/></div>
+                <div class="set-field"><label class="set-label">Rol</label>
+                  <select class="set-sel" id="newRole">
+                    <option value="Inspector">Inspector</option>
+                    <option value="Supervisor">Supervisor</option>
+                    <option value="Administrador">Administrador</option>
+                  </select>
+                </div>
+              </div>
+              <button class="btn-pri" onclick="createUser()" style="padding:10px 22px;font-size:11px;letter-spacing:3px">CREAR USUARIO</button>
+            </div>
+            <div style="font-size:9px;letter-spacing:3px;color:rgba(201,168,76,.6);text-transform:uppercase;margin-bottom:10px;">👥 Usuarios registrados</div>
+            <div style="overflow-x:auto">
+              <table class="user-table">
+                <thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Inspecciones</th><th>Acciones</th></tr></thead>
+                <tbody id="usersTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Edit user inline -->
+        <div class="set-section" id="secEditUser" style="display:none">
+          <div class="set-sec-hdr"><span style="font-size:18px">✏️</span><span class="set-sec-title">Editar Usuario</span></div>
+          <div class="set-body">
+            <input type="hidden" id="editKey"/>
+            <div class="set-row">
+              <div class="set-field"><label class="set-label">Nombre</label><input class="set-inp" id="editName" placeholder="Nombre"/></div>
+              <div class="set-field"><label class="set-label">Usuario</label><input class="set-inp" id="editUser" placeholder="usuario" autocomplete="off"/></div>
+            </div>
+            <div class="set-row">
+              <div class="set-field"><label class="set-label">Nueva contraseña (vacío = sin cambio)</label><input class="set-inp" type="password" id="editPass" placeholder="••••••••" autocomplete="off"/></div>
+              <div class="set-field"><label class="set-label">Rol</label>
+                <select class="set-sel" id="editRole">
+                  <option value="Inspector">Inspector</option>
+                  <option value="Supervisor">Supervisor</option>
+                  <option value="Administrador">Administrador</option>
+                  <option value="Anfitrión">Anfitrión</option>
+                </select>
+              </div>
+            </div>
+            <div style="display:flex;gap:10px;">
+              <button class="btn-pri" onclick="saveEditUser()" style="padding:10px 22px;font-size:11px;letter-spacing:3px">GUARDAR</button>
+              <button class="btn-sec" onclick="document.getElementById('secEditUser').style.display='none'" style="padding:10px 22px;font-size:11px;letter-spacing:2px">CANCELAR</button>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div><!-- /app-body -->
+
+  <!-- INSPECTION SCREEN -->
+  <div id="inspScreen">
+    <div class="insp-header">
+      <button class="insp-back" onclick="closeInsp()">←</button>
+      <div><div class="insp-vname" id="inspVName"></div><div class="insp-vsub" id="inspVSub"></div></div>
+      <button class="insp-finish" onclick="finishInsp()">✓ FINALIZAR</button>
+    </div>
+    <div class="insp-scroll">
+      <div class="insp-content">
+        <div class="prog-bar"><div class="prog-fill" id="progFill" style="width:0%"></div></div>
+        <div class="sec-hdr"><div class="sec-title">Módulos de Revisión</div><div class="sec-line"></div></div>
+        <div class="mod-list" id="modList"></div>
+        <div id="doneCard" style="display:none">
+          <div class="done-card">
+            <div class="done-icon">✅</div>
+            <div class="done-title">Inspección Completada</div>
+            <div class="done-sub">Registrada en el historial satisfactoriamente.</div>
+            <div class="done-actions">
+              <button class="btn-pri" onclick="openDlModal()" style="min-width:130px">⬇ DESCARGAR</button>
+              <button class="btn-sec" onclick="closeInsp()" style="min-width:130px">← VOLVER</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /scrApp -->
+
+<!-- ══ MODALS ══ -->
+<div class="modal-overlay" id="mAddVeh">
+  <div class="modal">
+    <div class="modal-title">Agregar Unidad</div>
+    <button class="modal-close" onclick="closeModal('mAddVeh')">✕</button>
+    <select class="msel" id="vType"><option value="Vehículo">🚗 Vehículo</option><option value="Moto">🏍 Moto</option><option value="Camioneta">🚙 Camioneta</option></select>
+    <input class="minp" id="vName" placeholder="Nombre / Placa del vehículo"/>
+    <input class="minp" id="vResp" placeholder="Responsable"/>
+    <input class="minp" id="vCoresp" placeholder="Corresponsable"/>
+    <div class="modal-actions">
+      <button class="btn-sec" onclick="closeModal('mAddVeh')">CANCELAR</button>
+      <button class="btn-pri" onclick="addVehicle()">AGREGAR</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="mDelVeh">
+  <div class="modal">
+    <div class="modal-title">Eliminar Unidad</div>
+    <button class="modal-close" onclick="closeModal('mDelVeh')">✕</button>
+    <p style="color:rgba(248,244,232,.6);font-size:12px;margin-bottom:18px;line-height:1.7">¿Seguro que desea eliminar esta unidad? Acción irreversible.</p>
+    <div class="modal-actions">
+      <button class="btn-sec" onclick="closeModal('mDelVeh')">CANCELAR</button>
+      <button class="btn-dng" onclick="confirmDelVeh()">ELIMINAR</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="mAddTool">
+  <div class="modal">
+    <div class="modal-title">Agregar Herramienta</div>
+    <button class="modal-close" onclick="closeModal('mAddTool')">✕</button>
+    <input class="minp" id="newToolName" placeholder="Nombre de la herramienta"/>
+    <div class="modal-actions">
+      <button class="btn-sec" onclick="closeModal('mAddTool')">CANCELAR</button>
+      <button class="btn-pri" onclick="addTool()">AGREGAR</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="mDownload">
+  <div class="modal" style="max-width:500px">
+    <div class="modal-title">⬇ Descargar Informes IMEV</div>
+    <button class="modal-close" onclick="closeModal('mDownload')">✕</button>
+    <div style="font-size:9px;letter-spacing:2px;color:rgba(201,168,76,.55);text-transform:uppercase;margin-bottom:8px">📅 Descarga por día (semana actual)</div>
+    <div id="dlDayBtns" style="display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:14px"></div>
+    <div style="font-size:9px;letter-spacing:2px;color:rgba(201,168,76,.55);text-transform:uppercase;margin-bottom:8px">📊 Descarga semanal completa</div>
+    <div id="dlWeekBtns" style="display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:14px"></div>
+    <div style="font-size:9px;letter-spacing:2px;color:rgba(201,168,76,.55);text-transform:uppercase;margin-bottom:8px">📁 Otros formatos</div>
+    <div class="dl-grid">
+      <div class="dl-opt" onclick="dlFmt('pdf')"><span class="dl-ico">📄</span><div class="dl-lbl">PDF</div></div>
+      <div class="dl-opt" onclick="dlFmt('csv')"><span class="dl-ico">📊</span><div class="dl-lbl">Excel/CSV</div></div>
+      <div class="dl-opt" onclick="dlFmt('word')"><span class="dl-ico">📝</span><div class="dl-lbl">Word</div></div>
+      <div class="dl-opt" onclick="dlFmt('json')"><span class="dl-ico">📦</span><div class="dl-lbl">JSON</div></div>
+      <div class="dl-opt" onclick="dlFmt('html')"><span class="dl-ico">🌐</span><div class="dl-lbl">HTML</div></div>
+    </div>
+  </div>
+</div>
+
+
+<!-- FIREBASE SYNC CONFIG MODAL -->
+<div class="modal-overlay" id="mSyncConfig">
+  <div class="modal" style="max-width:520px;max-height:90vh;overflow-y:auto">
+    <div class="modal-title">🔥 Firebase — Sincronización Multi-Dispositivo</div>
+    <button class="modal-close" onclick="closeModal('mSyncConfig')">✕</button>
+
+    <!-- Steps -->
+    <div class="config-section" style="background:rgba(34,170,85,.05);border:1px solid rgba(34,170,85,.18);border-radius:2px;padding:14px;margin-bottom:14px">
+      <div style="font-size:9px;letter-spacing:3px;color:rgba(34,170,85,.8);text-transform:uppercase;margin-bottom:10px;font-weight:600">📋 Pasos para configurar (5 minutos)</div>
+      <ol style="font-size:11px;color:rgba(248,244,232,.65);line-height:2.2;padding-left:16px">
+        <li>Vaya a <strong style="color:#C9A84C">console.firebase.google.com</strong></li>
+        <li>Clic en <strong style="color:#C9A84C">"Crear un proyecto"</strong> → nombre: IMEV → continuar</li>
+        <li>En el panel izquierdo: <strong style="color:#C9A84C">Realtime Database → Crear base de datos</strong></li>
+        <li>Elija <strong style="color:#C9A84C">"Comenzar en modo de prueba"</strong> → habilitar</li>
+        <li>Copie la <strong style="color:#C9A84C">URL de la base de datos</strong> (ej: https://mi-proyecto-default-rtdb.firebaseio.com)</li>
+        <li>En <strong style="color:#C9A84C">Configuración del proyecto → General → Sus apps</strong> → clic en el icono Web (&lt;/&gt;)</li>
+        <li>Registre la app → copie los valores de <strong style="color:#C9A84C">apiKey, authDomain, databaseURL, projectId</strong></li>
+        <li>Péguelos abajo y presione <strong style="color:#22FF88">ACTIVAR</strong></li>
+      </ol>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+      <div>
+        <div class="set-label" style="margin-bottom:5px">API Key</div>
+        <input class="minp" id="fbApiKey" placeholder="AIzaSy..." style="font-family:monospace;font-size:10px;margin-bottom:0"/>
+      </div>
+      <div>
+        <div class="set-label" style="margin-bottom:5px">Auth Domain</div>
+        <input class="minp" id="fbAuthDomain" placeholder="proyecto.firebaseapp.com" style="font-family:monospace;font-size:10px;margin-bottom:0"/>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+      <div>
+        <div class="set-label" style="margin-bottom:5px">Database URL</div>
+        <input class="minp" id="fbDatabaseURL" placeholder="https://...firebaseio.com" style="font-family:monospace;font-size:10px;margin-bottom:0"/>
+      </div>
+      <div>
+        <div class="set-label" style="margin-bottom:5px">Project ID</div>
+        <input class="minp" id="fbProjectId" placeholder="mi-proyecto-12345" style="font-family:monospace;font-size:10px;margin-bottom:0"/>
+      </div>
+    </div>
+
+    <div id="fbTestResult" style="display:none;margin-bottom:12px;padding:10px;border-radius:2px;font-size:11px;line-height:1.6"></div>
+
+    <div class="modal-actions">
+      <button class="btn-sec" onclick="testFirebaseConfig()">🔍 PROBAR</button>
+      <button class="btn-pri" onclick="saveFirebaseConfig()">🔥 ACTIVAR FIREBASE</button>
+    </div>
+
+    <div style="margin-top:14px;padding-top:12px;border-top:1px solid rgba(201,168,76,.1)">
+      <div class="set-label" style="margin-bottom:8px;color:rgba(204,34,0,.6)">⚠ Desactivar</div>
+      <button onclick="disableSync()" style="background:transparent;border:1px solid rgba(204,34,0,.3);color:var(--red);padding:7px 14px;border-radius:2px;font-size:10px;letter-spacing:2px;cursor:pointer">
+        ✕ DESACTIVAR — usar solo modo local
+      </button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="camInput" accept="image/*" capture="environment"/>
+<div class="toast" id="toast"></div>
+
+<!-- ══════════════════════════════════════════════════════════════
+     JAVASCRIPT
+══════════════════════════════════════════════════════════════ -->
+<script>
+'use strict';
+
+// ═══════════════════════════════════════════════════════════════
+// USER DATABASE
+// ═══════════════════════════════════════════════════════════════
+var DEFAULT_DB = {
+  anfitrion: {pass:'Imev2025!', role:'Anfitrión',    name:'Anfitrión IMEV',    protected:true},
+  admin:     {pass:'Admin123',  role:'Administrador', name:'Administrador IMEV',protected:false},
+  inspector: {pass:'Insp2025',  role:'Inspector',     name:'Inspector de Campo',protected:false},
+  supervisor:{pass:'Super2025', role:'Supervisor',    name:'Supervisor General',protected:false}
+};
+
+function loadDB(){
+  try{ var s=localStorage.getItem('imev_udb'); if(s) return JSON.parse(s); }catch(e){}
+  return JSON.parse(JSON.stringify(DEFAULT_DB));
+}
+function saveDB(db){ try{localStorage.setItem('imev_udb',JSON.stringify(db));}catch(e){} }
+
+// ═══════════════════════════════════════════════════════════════
+// INSPECTION MODULES
+// ═══════════════════════════════════════════════════════════════
+var MODS = [
+  {id:'ext',   name:'Carrocería y Exterior',      icon:'🚗', desc:'Estado exterior',
+   photos:['Frente','Lateral Der','Lateral Izq','Trasera','Techo/Capó','Chasis'],
+   checks:['Carrocería sin abolladuras','Sin corrosión/oxido','Parabrisas sin fisuras',
+     'Vidrios laterales OK','Retrovisores completos','Plumillas funcionales',
+     'Puertas abren/cierran bien','Cerraduras y manillas OK','Placas legibles','Emblemas completos']},
+  {id:'llan',  name:'Llantas y Neumáticos',       icon:'⚙️', desc:'Presión y desgaste',
+   photos:['Llanta Del.Izq','Llanta Del.Der','Llanta Tra.Izq','Llanta Tra.Der','Repuesto'],
+   checks:['Presión correcta Del.Izq','Presión correcta Del.Der','Presión correcta Tra.Izq',
+     'Presión correcta Tra.Der','Banda rodamiento >2mm','Sin grietas en flancos',
+     'Rines sin deformaciones','Pernos ajustados y completos','Llanta repuesto OK','Gata disponible']},
+  {id:'luces', name:'Luces y Sistema Eléctrico',  icon:'💡', desc:'Funcionamiento de luces',
+   photos:['Luces Delanteras','Luces Traseras','Luces Interior'],
+   checks:['Faros principales OK','Luces altas OK','Posición delantera OK','Posición trasera OK',
+     'Luces de freno OK','Marcha atrás OK','Intermitentes delanteros OK','Intermitentes traseros OK',
+     'Tablero instrumentos OK','Batería sin corrosión','Bocina/claxon OK']},
+  {id:'motor', name:'Motor y Compartimento',      icon:'🔩', desc:'Estado motor y fluidos',
+   photos:['Compartimento Motor','Nivel Aceite','Nivel Refrigerante','Correas'],
+   checks:['Nivel aceite correcto','Aceite sin olor a quemado','Nivel refrigerante OK',
+     'Radiador sin fugas','Nivel líquido frenos OK','Nivel dirección hidráulica OK',
+     'Nivel agua limpiaparabrisas OK','Correa distribución OK','Correa alternador OK',
+     'Mangueras sin grietas','Motor sin ruidos anormales','Sin humo anormal']},
+  {id:'frenos',name:'Frenos y Suspensión',        icon:'🛑', desc:'Sistema de freno completo',
+   photos:['Disco/Tambor Del','Disco/Tambor Tra'],
+   checks:['Freno pie recorrido normal','Pastillas delanteras con vida',
+     'Pastillas traseras con vida','Discos sin rayado excesivo','Freno mano funciona',
+     'ABS funciona (si aplica)','Amortiguadores Del sin fugas','Amortiguadores Tra sin fugas',
+     'Rótulas sin juego','Sin ruidos al frenar']},
+  {id:'int',   name:'Interior y Habitáculo',      icon:'🪑', desc:'Estado interior',
+   photos:['Tablero','Asientos Del','Asientos Tra','Piso/Techo'],
+   checks:['Tapizado sin roturas','Cinturones todos presentes','Cinturones funcionan',
+     'Airbags sin falla','Tablero sin luces advertencia','Velocímetro OK',
+     'Indicadores temperatura/combustible OK','A/C o calefacción OK','Sistema audio OK',
+     'Elevavidrios OK','Piso sin humedad']},
+  {id:'km',    name:'Kilometraje y Documentos',   icon:'🏁', desc:'Odómetro y documentación',
+   photos:['Odómetro','Tablero Principal','Documentos'],
+   checks:['Kilometraje registrado','SOAT vigente','Revisión técnico-mecánica vigente',
+     'Licencia circulación al día','Póliza seguros disponible','Tarjeta propiedad a bordo']},
+  {id:'tools', name:'Kit de Herramientas',         icon:'🔧', desc:'Herramientas de emergencia', hasTools:true},
+  {id:'seg',   name:'Seguridad Vial',              icon:'⚠️', desc:'Elementos obligatorios',
+   checks:['Triángulos señalización (2 ud)','Extintor vigente','Chaleco reflectivo',
+     'Botiquín primeros auxilios','Linterna funcional','Cabos de remolque','Casco (si moto)']},
+  {id:'otros', name:'Observaciones Adicionales',  icon:'📋', desc:'Novedades no contempladas',
+   photos:['Foto adicional 1','Foto adicional 2','Foto adicional 3'],checks:[]}
+];
+
+var DEF_TOOLS = [
+  {id:'t1',name:'Gata hidráulica',icon:'🔩',state:'none'},
+  {id:'t2',name:'Llave rueda en cruz',icon:'🔧',state:'none'},
+  {id:'t3',name:'Extintor (vigente)',icon:'🧯',state:'none'},
+  {id:'t4',name:'Triángulos reflectivos',icon:'⚠️',state:'none'},
+  {id:'t5',name:'Juego llaves combinadas',icon:'🔑',state:'none'},
+  {id:'t6',name:'Playo/Alicate',icon:'🔧',state:'none'},
+  {id:'t7',name:'Desarmador estrella',icon:'✳️',state:'none'},
+  {id:'t8',name:'Desarmador plano',icon:'➖',state:'none'},
+  {id:'t9',name:'Pinzas pasa corriente',icon:'⚡',state:'none'},
+  {id:'t10',name:'Chaleco reflectivo',icon:'🦺',state:'none'},
+  {id:'t11',name:'Linterna con pilas',icon:'🔦',state:'none'},
+  {id:'t12',name:'Botiquín primeros auxilios',icon:'🩺',state:'none'},
+  {id:'t13',name:'Cabos de remolque',icon:'🪢',state:'none'},
+  {id:'t14',name:'Copa 21 + extensión rache',icon:'🔩',state:'none'},
+  {id:'t15',name:'Conos de seguridad',icon:'🔺',state:'none'}
+];
+
+var MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+var DAYS   = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+var TIPO_ICO = {'Vehículo':'🚗','Moto':'🏍','Camioneta':'🚙'};
+
+// ═══════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════
+var curUser   = null;
+var vehicles  = [];
+var iHist     = [];
+var curVId    = null;
+var pendDelId = null;
+var photoTgt  = null;
+var toolCtx   = null;
+
+// ═══════════════════════════════════════════════════════════════
+// FIREBASE REALTIME DATABASE — SYNC MULTI-DISPOSITIVO
+// Todos los dispositivos comparten datos en tiempo real
+// ═══════════════════════════════════════════════════════════════
+var fbApp      = null;   // Firebase app instance
+var fbDB       = null;   // Firebase database instance
+var fbListener = null;   // Active realtime listener
+var syncTimer  = null;
+var syncDirty  = false;
+var fbInitialLoad = false; // prevent overwrite on first connect
+
+/* ── Firebase config storage ── */
+function fbCfgKey(){ return 'imev_fb_cfg'; }
+function getFbCfg(){
+  try{ var s=localStorage.getItem(fbCfgKey()); if(s) return JSON.parse(s); }catch(e){}
+  return null;
+}
+function hasFbCfg(){
+  var cfg=getFbCfg();
+  return !!(cfg && cfg.apiKey && cfg.databaseURL && cfg.enabled);
+}
+
+/* ── Sync badge UI ── */
+function setSyncStatus(state, msg){
+  var badge=document.getElementById('syncBadge');
+  if(!badge) return;
+  badge.className='sync-badge sync-'+state;
+  if(state==='ing') badge.innerHTML='<span class="sync-spin">⟳</span> Sincronizando…';
+  else if(state==='ok')  badge.innerHTML='🔥 Firebase activo';
+  else if(state==='err') badge.innerHTML='⚠ Error Firebase';
+  else                   badge.innerHTML='⬤ Solo local';
+  var lt=document.getElementById('syncLastTime');
+  if(lt&&msg) lt.textContent=msg;
+}
+
+/* ── Initialize Firebase ── */
+function initFirebase(cfg){
+  try{
+    /* If already initialized with same project, reuse */
+    if(fbApp && fbApp.options && fbApp.options.projectId===cfg.projectId){
+      fbDB=firebase.database(fbApp); return true;
+    }
+    /* Delete existing app if switching projects */
+    if(fbApp){ try{fbApp.delete();}catch(e){} fbApp=null; fbDB=null; }
+
+    fbApp = firebase.initializeApp({
+      apiKey:       cfg.apiKey,
+      authDomain:   cfg.authDomain||'',
+      databaseURL:  cfg.databaseURL,
+      projectId:    cfg.projectId||''
+    }, 'imev-'+Date.now());
+    fbDB = firebase.database(fbApp);
+    return true;
+  }catch(e){
+    console.error('Firebase init error:', e);
+    return false;
+  }
+}
+
+/* ── DB path for current user ── */
+function fbUserPath(username){
+  /* Replace dots/special chars — Firebase keys can't have . $ # [ ] / */
+  return 'users/' + (username||'').replace(/[.$#\[\]\/]/g,'_');
+}
+function fbUsersDBPath(){ return 'usersdb'; }
+
+/* ── PUSH local data to Firebase ── */
+function syncPush(callback){
+  if(!hasFbCfg()||!fbDB){
+    if(callback) callback(false); return;
+  }
+  setSyncStatus('ing');
+  var ukey = curUser?curUser.username:null;
+  if(!ukey){ if(callback) callback(false); return; }
+
+  var payload = {
+    vehicles:  vehicles,
+    history:   iHist,
+    updatedAt: new Date().toISOString(),
+    updatedBy: ukey
+  };
+
+  fbDB.ref(fbUserPath(ukey)).set(payload)
+    .then(function(){
+      /* Also sync usersDB so all devices share user accounts */
+      return fbDB.ref(fbUsersDBPath()).set(loadDB());
+    })
+    .then(function(){
+      syncDirty=false;
+      var ts=new Date().toLocaleTimeString('es-ES');
+      setSyncStatus('ok','Guardado: '+ts);
+      if(callback) callback(true);
+    })
+    .catch(function(e){
+      console.error('Firebase push error:',e);
+      setSyncStatus('err','Error al guardar');
+      if(callback) callback(false);
+    });
+}
+
+/* ── PULL from Firebase (one-time read) ── */
+function syncPull(callback){
+  if(!hasFbCfg()||!fbDB){
+    if(callback) callback(false); return;
+  }
+  setSyncStatus('ing');
+  var ukey=curUser?curUser.username:null;
+  if(!ukey){ if(callback) callback(false); return; }
+
+  fbDB.ref(fbUserPath(ukey)).once('value')
+    .then(function(snap){
+      var data=snap.val();
+      if(data){
+        vehicles = sanitizeArr(data.vehicles)||[];
+        iHist    = data.history||[];
+        sanitizeVehicles();
+        /* Cache locally */
+        try{ localStorage.setItem(userDataKey(ukey),JSON.stringify({vehicles:vehicles,history:iHist})); }catch(e){}
+      }
+      /* Pull usersDB */
+      return fbDB.ref(fbUsersDBPath()).once('value');
+    })
+    .then(function(snap){
+      var db=snap.val();
+      if(db){ try{ localStorage.setItem('imev_udb',JSON.stringify(db)); }catch(e){} }
+      var ts=new Date().toLocaleTimeString('es-ES');
+      setSyncStatus('ok','Últ. sync: '+ts);
+      if(callback) callback(true);
+    })
+    .catch(function(e){
+      console.error('Firebase pull error:',e);
+      setSyncStatus('err','Sin conexión');
+      if(callback) callback(false);
+    });
+}
+
+/* ── REALTIME LISTENER — updates UI instantly when any device changes data ── */
+function startRealtimeListener(){
+  if(!hasFbCfg()||!fbDB||!curUser) return;
+  /* Remove old listener */
+  if(fbListener){ fbListener(); fbListener=null; }
+
+  var ukey=curUser.username;
+  var ref=fbDB.ref(fbUserPath(ukey));
+  fbInitialLoad=true;
+
+  fbListener = ref.on('value', function(snap){
+    if(fbInitialLoad){ fbInitialLoad=false; return; } /* skip first trigger (our own push) */
+    var data=snap.val();
+    if(!data) return;
+    var remoteUpdated = data.updatedBy && data.updatedBy!==ukey;
+    /* Accept remote changes — merge if different device */
+    if(remoteUpdated || !syncDirty){
+      vehicles = sanitizeArr(data.vehicles)||[];
+      iHist    = data.history||[];
+      sanitizeVehicles();
+      try{ localStorage.setItem(userDataKey(ukey),JSON.stringify({vehicles:vehicles,history:iHist})); }catch(e){}
+      renderVehicles();
+      var ts=new Date().toLocaleTimeString('es-ES');
+      setSyncStatus('ok','Actualizado desde otro disp. '+ts);
+      toast('🔄 Datos actualizados desde otro dispositivo');
+    }
+  }, function(e){
+    console.error('Firebase listener error:',e);
+    setSyncStatus('err','Conexión perdida');
+  });
+}
+
+function stopRealtimeListener(){
+  if(fbListener && fbDB && curUser){
+    fbDB.ref(fbUserPath(curUser.username)).off('value', fbListener);
+    fbListener=null;
+  }
+}
+
+/* ── Debounced auto-save ── */
+function scheduleSync(){
+  syncDirty=true;
+  if(!hasFbCfg()) return;
+  clearTimeout(syncTimer);
+  syncTimer=setTimeout(function(){
+    fbInitialLoad=true; /* suppress own echo */
+    syncPush(function(){
+      setTimeout(function(){fbInitialLoad=false;},2000);
+    });
+  },2500);
+}
+
+/* ── Manual sync button ── */
+function syncNow(){
+  if(!hasFbCfg()){ openSyncConfigModal(); return; }
+  syncPull(function(ok){
+    if(ok){ renderVehicles(); toast('☁ Datos sincronizados'); }
+    else   { toast('⚠ No se pudo sincronizar — verifique conexión'); }
+  });
+}
+
+/* ── Utility ── */
+function sanitizeArr(a){ return Array.isArray(a)?a:[]; }
+
+function sanitizeVehicles(){
+  vehicles.forEach(function(v){
+    if(!Array.isArray(v.modules)) v.modules=initMods();
+    while(v.modules.length<MODS.length){
+      var m=MODS[v.modules.length];
+      v.modules.push({id:m.id,completed:false,photos:[],note:'',
+        checks:m.checks?m.checks.map(function(){return 'none';}):null,
+        tools:m.hasTools?JSON.parse(JSON.stringify(DEF_TOOLS)):null});
+    }
+    v.modules.forEach(function(md,i){
+      var m=MODS[i]; if(!m) return;
+      if(!Array.isArray(md.photos)) md.photos=[];
+      if(!Array.isArray(md.checks)) md.checks=m.checks?m.checks.map(function(){return 'none';}):[];
+      if(m.checks){while(md.checks.length<m.checks.length)md.checks.push('none');}
+      if(m.hasTools&&!Array.isArray(md.tools)) md.tools=JSON.parse(JSON.stringify(DEF_TOOLS));
+      if(typeof md.note!=='string') md.note='';
+    });
+  });
+}
+
+function userDataKey(u){ return 'imev_data_'+u; }
+
+function loadUserData(username){
+  /* Load from local cache instantly */
+  try{
+    var s=localStorage.getItem(userDataKey(username));
+    if(s){ var d=JSON.parse(s); vehicles=d.vehicles||[]; iHist=d.history||[]; }
+    else{ vehicles=[]; iHist=[]; }
+  }catch(e){ vehicles=[]; iHist=[]; }
+
+  /* Then pull from Firebase + start realtime listener */
+  if(hasFbCfg()){
+    var cfg=getFbCfg();
+    if(initFirebase(cfg)){
+      setSyncStatus('ing');
+      syncPull(function(ok){
+        if(ok){ renderVehicles(); startRealtimeListener(); }
+        else  { setSyncStatus('err','Sin conexión — usando caché local'); }
+      });
+    }
+  } else {
+    setSyncStatus('off');
+  }
+}
+
+function save(){
+  if(!curUser) return;
+  sanitizeVehicles();
+  /* Save locally instantly */
+  try{ localStorage.setItem(userDataKey(curUser.username),JSON.stringify({vehicles:vehicles,history:iHist})); }catch(e){}
+  /* Push to Firebase (debounced 2.5s) */
+  scheduleSync();
+}
+
+/* ── Firebase Config UI ── */
+function testFirebaseConfig(){
+  var cfg=getFormCfg();
+  if(!cfg){ toast('⚠ Complete todos los campos requeridos'); return; }
+  var res=document.getElementById('fbTestResult');
+  res.style.display='block';
+  res.style.background='rgba(201,168,76,.1)';
+  res.style.color='#C9A84C';
+  res.innerHTML='<span class="sync-spin">⟳</span> Conectando con Firebase…';
+  /* Try to init and read root */
+  try{
+    if(initFirebase(cfg)){
+      fbDB.ref('.info/connected').once('value')
+        .then(function(s){
+          if(s.val()===true){
+            res.style.background='rgba(34,170,85,.1)';res.style.color='#22FF88';
+            res.textContent='✓ Conexión exitosa con Firebase Realtime Database';
+          } else {
+            res.style.background='rgba(201,168,76,.1)';res.style.color='#C9A84C';
+            res.textContent='⚠ Firebase inicializado pero sin conexión a internet. Verifique la URL de la base de datos.';
+          }
+        })
+        .catch(function(e){
+          res.style.background='rgba(204,34,0,.1)';res.style.color='#FF6644';
+          res.textContent='✗ Error: '+e.message+'. Revise su Database URL y que el modo de prueba esté activo.';
+        });
+    }
+  }catch(e){
+    res.style.background='rgba(204,34,0,.1)';res.style.color='#FF6644';
+    res.textContent='✗ Error al inicializar: '+e.message;
+  }
+}
+
+function getFormCfg(){
+  var apiKey     =(document.getElementById('fbApiKey')||{}).value||'';
+  var authDomain =(document.getElementById('fbAuthDomain')||{}).value||'';
+  var databaseURL=(document.getElementById('fbDatabaseURL')||{}).value||'';
+  var projectId  =(document.getElementById('fbProjectId')||{}).value||'';
+  if(!apiKey||!databaseURL) return null;
+  return {apiKey:apiKey.trim(),authDomain:authDomain.trim(),
+          databaseURL:databaseURL.trim(),projectId:projectId.trim(),enabled:true};
+}
+
+function saveFirebaseConfig(){
+  var cfg=getFormCfg();
+  if(!cfg){ toast('⚠ API Key y Database URL son obligatorios'); return; }
+  try{ localStorage.setItem(fbCfgKey(),JSON.stringify(cfg)); }catch(e){}
+  closeModal('mSyncConfig');
+  setSyncStatus('ing');
+  if(initFirebase(cfg)){
+    /* Push all current local data first, then start listener */
+    fbInitialLoad=true;
+    syncPush(function(ok){
+      if(ok){
+        startRealtimeListener();
+        toast('🔥 Firebase activado — sincronización en tiempo real lista');
+        setSyncStatus('ok','Firebase conectado');
+      } else {
+        toast('⚠ Firebase configurado pero sin conexión — se sincronizará cuando haya internet');
+        setSyncStatus('err','Sin conexión');
+      }
+      setTimeout(function(){fbInitialLoad=false;},3000);
+    });
+  }
+}
+
+function disableSync(){
+  if(!confirm('¿Desactivar Firebase? Los datos quedarán solo en este dispositivo.')) return;
+  stopRealtimeListener();
+  try{ localStorage.removeItem(fbCfgKey()); }catch(e){}
+  fbApp=null; fbDB=null;
+  setSyncStatus('off');
+  closeModal('mSyncConfig');
+  toast('↩ Firebase desactivado — modo local');
+}
+
+function openSyncConfigModal(){
+  var cfg=getFbCfg();
+  if(cfg){
+    var set=function(id,v){var el=document.getElementById(id);if(el)el.value=v||'';};
+    set('fbApiKey',cfg.apiKey);
+    set('fbAuthDomain',cfg.authDomain);
+    set('fbDatabaseURL',cfg.databaseURL);
+    set('fbProjectId',cfg.projectId);
+  }
+  var r=document.getElementById('fbTestResult'); if(r) r.style.display='none';
+  openModal('mSyncConfig');
+}
+
+/* Legacy alias — keep saveSyncConfig working from settings page */
+function saveSyncConfig(){ saveFirebaseConfig(); }
+function testSyncConfig(){ testFirebaseConfig(); }
+
+function renderSettings(){
+  if(!curUser) return;
+  var db=loadDB(); var rec=db[curUser.username];
+  /* Update settings sync badge */
+  var ssb=document.getElementById('settingsSyncBadge');
+  if(ssb){
+    if(hasFbCfg()){ ssb.className='sync-badge sync-ok'; ssb.innerHTML='🔥 Firebase activo'; }
+    else             { ssb.className='sync-badge sync-off'; ssb.innerHTML='⬤ Estado: Local'; }
+  }
+  document.getElementById('setName').value=rec?rec.name:curUser.name;
+  document.getElementById('setUser').value=curUser.username;
+  document.getElementById('setPassOld').value='';
+  document.getElementById('setPassNew').value='';
+  var rb=document.getElementById('myRoleBadge');
+  if(rb){rb.textContent=curUser.role; rb.className='set-sec-badge'+(curUser.role==='Anfitrión'?' host':'');}
+  var mgmt=document.getElementById('secUserMgmt');
+  if(mgmt) mgmt.style.display=curUser.role==='Anfitrión'?'block':'none';
+  ['newName','newUser','newPass'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
+  renderUsersTable();
+}
+
+function renderUsersTable(){
+  var tbody=document.getElementById('usersTbody'); if(!tbody) return;
+  var db=loadDB();
+  var rows='';
+  Object.keys(db).forEach(function(ukey){
+    var u=db[ukey];
+    var uData={}; try{var s=localStorage.getItem(userDataKey(ukey));if(s)uData=JSON.parse(s);}catch(e){}
+    var cnt=(uData.history||[]).length;
+    var isSelf=ukey===curUser.username;
+    var canEdit=u.role!=='Anfitrión'||isSelf;
+    var canDel=!isSelf&&!u.protected&&u.role!=='Anfitrión';
+    rows+='<tr>'+
+      '<td style="font-family:Rajdhani,sans-serif;font-weight:600;color:#C9A84C">'+escH(ukey)+(isSelf?' <span style="font-size:9px;color:rgba(201,168,76,.5)">◀ tú</span>':'')+' </td>'+
+      '<td>'+escH(u.name)+'</td>'+
+      '<td><span class="'+roleCls(u.role)+'">'+escH(u.role)+'</span></td>'+
+      '<td style="font-size:10px;color:rgba(201,168,76,.5)">'+cnt+' insp.</td>'+
+      '<td><div class="tbl-act">'+
+        '<button class="tbl-btn" data-key="'+escH(ukey)+'" onclick="openEditUser(this.dataset.key)"'+(canEdit?'':' disabled')+'>✏ Editar</button>'+
+        '<button class="tbl-btn danger" data-key="'+escH(ukey)+'" onclick="deleteUser(this.dataset.key)"'+(canDel?'':' disabled')+'>✕ Eliminar</button>'+
+      '</div></td>'+
+      '</tr>';
+  });
+  tbody.innerHTML=rows||'<tr><td colspan="5" style="text-align:center;color:rgba(201,168,76,.4);padding:20px">Sin usuarios</td></tr>';
+}
+
+function saveMyProfile(){
+  var db=loadDB(); var ukey=curUser.username;
+  var newName=document.getElementById('setName').value.trim();
+  var newUser=document.getElementById('setUser').value.trim().toLowerCase();
+  var oldPass=document.getElementById('setPassOld').value;
+  var newPass=document.getElementById('setPassNew').value;
+  if(!newName){toast('⚠ Ingrese su nombre');return;}
+  if(!newUser){toast('⚠ Ingrese usuario');return;}
+  var rec=db[ukey]; if(!rec){toast('⚠ Usuario no encontrado');return;}
+  if(newPass){
+    if(oldPass!==rec.pass){toast('⚠ Contraseña actual incorrecta');return;}
+    if(newPass.length<4){toast('⚠ Contraseña mínimo 4 caracteres');return;}
+  }
+  if(newUser!==ukey){
+    if(db[newUser]){toast('⚠ Ese usuario ya existe');return;}
+    try{var d=localStorage.getItem(userDataKey(ukey));if(d)localStorage.setItem(userDataKey(newUser),d);localStorage.removeItem(userDataKey(ukey));}catch(e){}
+    db[newUser]=JSON.parse(JSON.stringify(rec)); delete db[ukey]; ukey=newUser;
+  }
+  db[ukey].name=newName; if(newPass) db[ukey].pass=newPass;
+  saveDB(db); curUser.username=ukey; curUser.name=newName;
+  try{sessionStorage.setItem('imev_u',JSON.stringify(curUser));}catch(e){}
+  document.getElementById('navUserBadge').textContent=curUser.role+' · '+curUser.name;
+  document.getElementById('curUserLbl').textContent=curUser.name;
+  document.getElementById('setPassOld').value=''; document.getElementById('setPassNew').value='';
+  renderUsersTable(); toast('✓ Perfil actualizado');
+}
+
+function createUser(){
+  var db=loadDB();
+  var name=document.getElementById('newName').value.trim();
+  var ukey=document.getElementById('newUser').value.trim().toLowerCase();
+  var pass=document.getElementById('newPass').value;
+  var role=document.getElementById('newRole').value;
+  if(!name){toast('⚠ Ingrese el nombre');return;}
+  if(!ukey){toast('⚠ Ingrese el usuario');return;}
+  if(!pass||pass.length<4){toast('⚠ Contraseña mínimo 4 caracteres');return;}
+  if(db[ukey]){toast('⚠ Ese usuario ya existe');return;}
+  db[ukey]={pass:pass,role:role,name:name,protected:false};
+  saveDB(db); ['newName','newUser','newPass'].forEach(function(id){document.getElementById(id).value='';});
+  renderUsersTable(); toast('✓ Usuario "'+ukey+'" creado');
+}
+
+function openEditUser(ukey){
+  var db=loadDB(); var u=db[ukey]; if(!u) return;
+  document.getElementById('editKey').value=ukey;
+  document.getElementById('editName').value=u.name;
+  document.getElementById('editUser').value=ukey;
+  document.getElementById('editPass').value='';
+  document.getElementById('editRole').value=u.role;
+  document.getElementById('editRole').disabled=(u.role==='Anfitrión');
+  document.getElementById('secEditUser').style.display='block';
+  document.getElementById('secEditUser').scrollIntoView({behavior:'smooth'});
+}
+
+function saveEditUser(){
+  var db=loadDB();
+  var oldKey=document.getElementById('editKey').value;
+  var newName=document.getElementById('editName').value.trim();
+  var newKey=document.getElementById('editUser').value.trim().toLowerCase();
+  var newPass=document.getElementById('editPass').value;
+  var newRole=document.getElementById('editRole').value;
+  if(!newName||!newKey){toast('⚠ Complete los campos');return;}
+  if(!db[oldKey]){toast('⚠ Usuario no encontrado');return;}
+  if(newKey!==oldKey&&db[newKey]){toast('⚠ Ese usuario ya existe');return;}
+  var rec=JSON.parse(JSON.stringify(db[oldKey]));
+  rec.name=newName; if(rec.role!=='Anfitrión') rec.role=newRole;
+  if(newPass&&newPass.length>=4) rec.pass=newPass;
+  if(newKey!==oldKey){
+    try{var d=localStorage.getItem(userDataKey(oldKey));if(d)localStorage.setItem(userDataKey(newKey),d);localStorage.removeItem(userDataKey(oldKey));}catch(e){}
+    delete db[oldKey];
+  }
+  db[newKey]=rec; saveDB(db);
+  document.getElementById('secEditUser').style.display='none';
+  renderUsersTable(); toast('✓ Usuario actualizado');
+}
+
+function deleteUser(ukey){
+  var db=loadDB(); var u=db[ukey]; if(!u) return;
+  if(u.protected||u.role==='Anfitrión'){toast('⚠ No se puede eliminar el anfitrión');return;}
+  if(ukey===curUser.username){toast('⚠ No puede eliminar su propia cuenta');return;}
+  if(!confirm('¿Eliminar usuario "'+ukey+'" y todos sus datos?')) return;
+  try{localStorage.removeItem(userDataKey(ukey));}catch(e){}
+  delete db[ukey]; saveDB(db); renderUsersTable(); toast('✓ Usuario "'+ukey+'" eliminado');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// DOWNLOADS
+// ═══════════════════════════════════════════════════════════════
+function openDlModal(){
+  buildDlModal(); openModal('mDownload');
+}
+
+function buildDlModal(){
+  var now=new Date(), curWeek=weekNum(now), curYear=now.getFullYear();
+  var mon=new Date(now); var dow=mon.getDay()||7; mon.setDate(mon.getDate()-(dow-1));
+  var dayDiv=document.getElementById('dlDayBtns'); if(!dayDiv) return;
+  dayDiv.innerHTML='';
+  [1,2,3,4,5,6].forEach(function(dayNum){
+    var d=new Date(mon); d.setDate(mon.getDate()+(dayNum-1));
+    var ds=d.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit'});
+    var dinsp=iHist.filter(function(r){return r.week===curWeek&&r.year===curYear&&r.day===dayNum;});
+    var hasData=dinsp.length>0;
+    var div=document.createElement('div');
+    div.style.cssText='background:rgba(201,168,76,'+(hasData?'.1':'.03')+');border:1px solid rgba(201,168,76,'+(hasData?'.4':'.15')+');border-radius:2px;padding:10px 6px;text-align:center;'+(hasData?'cursor:pointer':'opacity:.4');
+    div.innerHTML='<div style="font-family:Rajdhani,sans-serif;font-size:13px;font-weight:700;color:#C9A84C;letter-spacing:2px">'+['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'][dayNum]+'</div>'+
+      '<div style="font-size:9px;color:rgba(248,244,232,.45);margin-top:2px">'+ds+'</div>'+
+      (hasData?'<div style="font-size:9px;color:rgba(34,170,85,.8);margin-top:3px">'+dinsp.length+' insp.</div>'+
+        '<div style="display:flex;gap:4px;justify-content:center;margin-top:6px">'+
+        '<button onclick="genDayPDF('+dayNum+','+curWeek+','+curYear+');event.stopPropagation()" style="background:rgba(201,168,76,.15);border:1px solid rgba(201,168,76,.3);color:#C9A84C;font-size:9px;padding:2px 6px;border-radius:2px;cursor:pointer">PDF</button>'+
+        '<button onclick="genDayCSV('+dayNum+','+curWeek+','+curYear+');event.stopPropagation()" style="background:rgba(201,168,76,.15);border:1px solid rgba(201,168,76,.3);color:#C9A84C;font-size:9px;padding:2px 6px;border-radius:2px;cursor:pointer">CSV</button>'+
+        '</div>':
+        '<div style="font-size:9px;color:rgba(201,168,76,.3);margin-top:4px">Sin insp.</div>');
+    dayDiv.appendChild(div);
+  });
+  var wkDiv=document.getElementById('dlWeekBtns'); if(!wkDiv) return;
+  var wkAll=iHist.filter(function(r){return r.week===curWeek&&r.year===curYear;});
+  wkDiv.innerHTML=
+    '<div style="background:rgba(201,168,76,.1);border:1px solid rgba(201,168,76,.4);border-radius:2px;padding:14px;text-align:center;cursor:pointer" onclick="genWeekPDF('+curWeek+','+curYear+')">'+
+      '<div style="font-size:22px">📋</div><div style="font-family:Rajdhani,sans-serif;font-size:12px;letter-spacing:2px;color:#C9A84C">TABLA SEMANAL</div>'+
+      '<div style="font-size:9px;color:rgba(248,244,232,.45)">Lun–Sáb · Horizontal · '+wkAll.length+' insp.</div></div>'+
+    '<div style="background:rgba(201,168,76,.06);border:1px solid rgba(201,168,76,.2);border-radius:2px;padding:14px;text-align:center;cursor:pointer" onclick="genWeekCSV('+curWeek+','+curYear+')">'+
+      '<div style="font-size:22px">📊</div><div style="font-family:Rajdhani,sans-serif;font-size:12px;letter-spacing:2px;color:#C9A84C">SEMANA EXCEL</div>'+
+      '<div style="font-size:9px;color:rgba(248,244,232,.45)">CSV con todas las inspecciones</div></div>';
+}
+
+function dlFmt(fmt){ closeModal('mDownload'); if(fmt==='pdf'||fmt==='html') genPDF(); else if(fmt==='csv') genCSV(); else if(fmt==='json') genJSON(); else if(fmt==='word') genWord(); }
+
+/* Shared styles for reports */
+var RPT_CSS = '<style>@page{margin:12mm}*{margin:0;padding:0;box-sizing:border-box}body{font-family:Arial,sans-serif;font-size:10px;color:#111}' +
+  '.hdr{background:#0A0A14;padding:22px 36px;color:#fff;border-bottom:3px solid #C9A84C;display:flex;align-items:center;gap:14px;margin-bottom:12px}' +
+  '.hb{font-size:38px;font-weight:900;letter-spacing:8px;color:#C9A84C;font-family:Georgia,serif}' +
+  '.hi{flex:1}.ht{font-size:10px;letter-spacing:3px;color:rgba(201,168,76,.8);text-transform:uppercase;margin-bottom:2px}' +
+  '.hs{font-size:9px;color:rgba(255,255,255,.5)}.hm{text-align:right;font-size:9px;color:rgba(201,168,76,.6);line-height:1.8}' +
+  '.cnt{padding:20px 36px}table{width:100%;border-collapse:collapse;margin-bottom:10px;font-size:9px;table-layout:fixed}' +
+  'thead th{background:#1A1A26;color:#C9A84C;padding:6px 8px;text-align:left;font-size:8px;letter-spacing:1px;border:1px solid #333;vertical-align:middle;text-transform:uppercase}' +
+  'thead th.ci{text-align:left}tbody td{padding:5px 8px;border:1px solid #ddd;vertical-align:middle;text-align:center;word-break:break-word}' +
+  'tbody td.ci{text-align:left;background:#fafaf8;font-weight:500;font-size:9px}' +
+  'tbody tr:nth-child(even) td:not(.ci){background:#f5f5f5}' +
+  '.sr td{background:#1A1A26!important;color:#C9A84C;font-weight:700;font-size:8px;letter-spacing:1px;text-transform:uppercase;padding:4px 8px}' +
+  '.ok2{color:#1a7a40;font-weight:700}.fl2{color:#aa2200;font-weight:700}.na2{color:#888}.nd{color:#ccc}' +
+  '.sig-row{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:10px}' +
+  '.sig{border-top:1px solid #ccc;padding-top:4px;text-align:center;font-size:9px;color:#666}' +
+  '.ftr{margin-top:8px;display:flex;justify-content:space-between;font-size:8px;color:#888;border-top:1px solid #eee;padding-top:4px}' +
+  '</style>';
+
+function rptHdr(ds,ts,extra){
+  return '<div class="hdr"><div class="hb">IMEV</div>'+
+    '<div class="hi"><div class="ht">Informe de Inspección Vehicular</div>'+
+    '<div class="hs">Sistema de Inspección Móvil de Vehículos</div></div>'+
+    '<div class="hm">'+ds+'<br>'+ts+'<br>'+(extra||'')+
+    '</div></div>';
+}
+
+function stB(st){ if(st==='ok') return '<span class="ok2">✓ OK</span>'; if(st==='fail') return '<span class="fl2">✗ Falla</span>'; if(st==='na') return '<span class="na2">N/A</span>'; return '<span class="nd">—</span>'; }
+function toolB(st){ if(st==='ok') return '<span class="ok2">✓</span>'; if(st==='missing') return '<span class="fl2">✗</span>'; return '<span class="nd">—</span>'; }
+
+function dlBlob(content,filename,type){
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([content],{type:type||'text/html;charset=utf-8'}));
+  a.download=filename; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
+}
+
+function genPDF(){
+  var now=new Date(),ds=now.toLocaleDateString('es-ES',{year:'numeric',month:'long',day:'numeric'}),ts=now.toLocaleTimeString('es-ES');
+  var h='<!DOCTYPE html><html><head><meta charset="UTF-8">'+RPT_CSS+'</head><body>'+rptHdr(ds,ts,'Unidades: '+vehicles.length+' · Insp.: '+iHist.length)+'<div class="cnt">';
+  /* Summary */
+  h+='<table><thead><tr><th class="ci">Unidad</th><th>Tipo</th><th>Responsable</th><th>Avance</th><th>Estado</th></tr></thead><tbody>'+
+    vehicles.map(function(v){var d=v.modules.filter(function(m){return m.completed;}).length;
+      return '<tr><td class="ci"><strong>'+escH(v.name)+'</strong></td><td>'+escH(v.type)+'</td><td>'+escH(v.responsable||'—')+'</td><td>'+d+'/'+MODS.length+'</td><td>'+(d===MODS.length?'<span class="ok2">✓ Completo</span>':'<span style="color:#8B6914">En progreso</span>')+'</td></tr>';
+    }).join('')+'</tbody></table>';
+  if(iHist.length){
+    h+='<table><thead><tr><th>Fecha</th><th>Hora</th><th class="ci">Unidad</th><th>Tipo</th><th>Responsable</th><th>Semana</th></tr></thead><tbody>'+
+      iHist.slice().reverse().map(function(r){return '<tr><td>'+escH(r.dateStr)+'</td><td>'+escH(r.timeStr)+'</td><td class="ci">'+escH(r.vehicleName)+'</td><td>'+escH(r.type)+'</td><td>'+escH(r.responsable||'—')+'</td><td>Sem.'+r.week+'/'+r.year+'</td></tr>';}).join('')+'</tbody></table>';
+  }
+  vehicles.forEach(function(v){
+    h+='<div style="margin:14px 0 8px;padding:7px 10px;background:#f9f8f4;border-left:3px solid #C9A84C"><strong>'+v.name+' – '+v.type+'</strong></div>';
+    MODS.forEach(function(mod,idx){
+      var md=v.modules[idx]||{completed:false,photos:[],note:'',checks:[],tools:null};
+      if(!Array.isArray(md.checks)) md.checks=[];
+      if(!Array.isArray(md.photos)) md.photos=[];
+      h+='<div style="margin:8px 0 4px;padding:5px 8px;background:'+(md.completed?'rgba(34,170,85,.1)':'#f9f8f4')+';border-left:2px solid '+(md.completed?'#22AA55':'#C9A84C')+'">'+mod.icon+' '+mod.name+' <span style="float:right">'+(md.completed?'<span class="ok2">✓</span>':'<span style="color:#8B6914">Pendiente</span>')+'</span></div>';
+      if(mod.checks&&mod.checks.length){
+        h+='<table><thead><tr><th class="ci">Ítem</th><th>Estado</th></tr></thead><tbody>'+
+          mod.checks.map(function(lbl,ci){var st=md.checks[ci]||'none';return '<tr><td class="ci">'+escH(lbl)+'</td><td>'+stB(st)+'</td></tr>';}).join('')+'</tbody></table>';
+      }
+      if(mod.hasTools&&md.tools){
+        h+='<table><thead><tr><th class="ci">Herramienta</th><th>Estado</th></tr></thead><tbody>'+
+          md.tools.map(function(t){return '<tr><td class="ci">'+t.icon+' '+escH(t.name)+'</td><td>'+toolB(t.state)+'</td></tr>';}).join('')+'</tbody></table>';
+      }
+      if(md.photos&&md.photos.some(function(p){return p;})){
+        h+='<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0">';
+        (mod.photos||[]).forEach(function(lbl,pi){if(md.photos[pi])h+='<div style="border:1px solid #ddd"><img src="'+md.photos[pi]+'" style="width:100%;height:80px;object-fit:cover;display:block"><div style="font-size:8px;text-align:center;padding:3px;background:#f5f5f5">'+escH(lbl)+'</div></div>';});
+        h+='</div>';
+      }
+      if(md.note)h+='<div style="background:#fffbf0;border-left:2px solid #C9A84C;padding:6px 10px;font-size:9px;font-style:italic;margin-bottom:4px">📝 '+escH(md.note)+'</div>';
+    });
+    h+='<div class="sig-row"><div class="sig">Responsable<br><br>'+escH(v.responsable||'_____')+'</div>'+
+      '<div class="sig">Corresponsable<br><br>'+escH(v.corresponsable||'_____')+'</div>'+
+      '<div class="sig">Sello / V°B°<br><br>_____</div></div><hr style="margin:12px 0;border-color:#eee">';
+  });
+  h+='<div class="ftr"><span>IMEV · Inspección Vehicular</span><span>'+ds+'</span><span>Documento oficial</span></div></div>'+
+    '<script>window.onload=function(){setTimeout(function(){window.print();},600);};<\/script></body></html>';
+  dlBlob(h,'IMEV_'+now.toISOString().slice(0,10)+'.html');
+  toast('📄 Descargado — ábralo y use Ctrl+P para PDF');
+}
+
+function genCSV(){
+  var now=new Date();
+  var rows=['\uFEFFIMEV – INFORME DE INSPECCIÓN','Fecha,'+now.toLocaleDateString('es-ES'),'',
+    'Día,Fecha,Hora,Unidad,Tipo,Responsable,Módulo,Ítem,Estado'];
+  iHist.slice().reverse().forEach(function(r){
+    MODS.forEach(function(mod){
+      if(mod.checks){
+        var snap=r.moduleSnapshot&&r.moduleSnapshot[mod.id];
+        mod.checks.forEach(function(lbl,ci){
+          var st=snap&&snap.checks?(snap.checks[ci]||'none'):'none';
+          rows.push('"'+(['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'][r.day]||'')+'","'+r.dateStr+'","'+r.timeStr+'","'+r.vehicleName+'","'+r.type+'","'+(r.responsable||'')+'","'+mod.name+'","'+lbl+'","'+(st==='ok'?'OK':st==='fail'?'Falla':st==='na'?'N/A':'Sin revisar')+'"');
+        });
+      }
+    });
+  });
+  dlBlob(rows.join('\n'),'IMEV_'+new Date().toISOString().slice(0,10)+'.csv','text/csv;charset=utf-8;');
+  toast('📊 CSV descargado');
+}
+
+function genJSON(){
+  dlBlob(JSON.stringify({title:'IMEV',generatedAt:new Date().toISOString(),vehicles:vehicles,history:iHist},null,2),'IMEV_'+new Date().toISOString().slice(0,10)+'.json','application/json');
+  toast('📦 JSON descargado');
+}
+
+function genWord(){
+  var h='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="UTF-8"><style>body{font-family:Calibri;font-size:11pt}h1{color:#8B6914;font-size:22pt;text-align:center}h2{color:#C9A84C;font-size:14pt;border-bottom:1pt solid #C9A84C}table{width:100%;border-collapse:collapse}th{background:#1A1A26;color:#C9A84C;padding:5pt;font-size:10pt}td{padding:5pt;border-bottom:1pt solid #ddd;font-size:10pt}</style></head><body><h1>IMEV – Inspección Vehicular</h1><p style="text-align:center">'+new Date().toLocaleDateString('es-ES')+'</p>';
+  vehicles.forEach(function(v){
+    h+='<h2>'+escH(v.name)+' – '+escH(v.type)+'</h2>';
+    MODS.forEach(function(mod,idx){
+      var md=v.modules[idx]||{completed:false,checks:[],tools:null,note:''};
+      if(!Array.isArray(md.checks)) md.checks=[];
+      h+='<h3>'+mod.icon+' '+mod.name+' – '+(md.completed?'COMPLETADO':'PENDIENTE')+'</h3>';
+      if(mod.checks&&mod.checks.length)h+='<table><tr><th>Ítem</th><th>Estado</th></tr>'+mod.checks.map(function(lbl,ci){var st=md.checks[ci]||'none';return '<tr><td>'+escH(lbl)+'</td><td>'+(st==='ok'?'✓ OK':st==='fail'?'✗ Falla':st==='na'?'N/A':'Sin revisar')+'</td></tr>';}).join('')+'</table>';
+      if(md.note)h+='<p><em>'+escH(md.note)+'</em></p>';
+    });
+    h+='<p>Firma Responsable: _____ '+escH(v.responsable||'')+'&nbsp;&nbsp; Corresponsable: _____ '+escH(v.corresponsable||'')+'</p><hr>';
+  });
+  h+='</body></html>';
+  dlBlob(h,'IMEV_'+new Date().toISOString().slice(0,10)+'.doc','application/msword');
+  toast('📝 Word descargado');
+}
+
+function genDayPDF(dayNum,week,year){
+  closeModal('mDownload');
+  var recs=iHist.filter(function(r){return r.week===week&&r.year===year&&r.day===dayNum;});
+  if(!recs.length){toast('⚠ Sin inspecciones ese día');return;}
+  var DNAMES=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+  var now=new Date(),ds=now.toLocaleDateString('es-ES',{year:'numeric',month:'long',day:'numeric'}),ts=now.toLocaleTimeString('es-ES');
+  var h='<!DOCTYPE html><html><head><meta charset="UTF-8">'+RPT_CSS+'</head><body>'+rptHdr(ds,ts,DNAMES[dayNum]+' · Sem.'+week+'/'+year)+'<div class="cnt">';
+  recs.forEach(function(r){
+    h+='<div style="padding:7px 10px;background:#f9f8f4;border-left:3px solid #C9A84C;margin-bottom:8px">'+
+      '<strong>'+escH(r.vehicleName)+'</strong> · '+escH(r.type)+' · '+escH(r.responsable||'—')+' · '+r.timeStr+'</div>';
+    MODS.forEach(function(mod){
+      var snap=r.moduleSnapshot&&r.moduleSnapshot[mod.id];
+      if(!snap) return;
+      h+='<div style="margin:6px 0 3px;padding:4px 8px;background:#f0f0f0;font-size:8px;letter-spacing:1px;text-transform:uppercase;font-weight:700">'+mod.icon+' '+mod.name+'</div>';
+      if(mod.checks&&mod.checks.length)h+='<table><thead><tr><th class="ci">Ítem</th><th>Estado</th></tr></thead><tbody>'+mod.checks.map(function(lbl,ci){var st=snap.checks?(snap.checks[ci]||'none'):'none';return '<tr><td class="ci">'+escH(lbl)+'</td><td>'+stB(st)+'</td></tr>';}).join('')+'</tbody></table>';
+      if(mod.hasTools&&snap.tools)h+='<table><thead><tr><th class="ci">Herramienta</th><th>Estado</th></tr></thead><tbody>'+snap.tools.map(function(t){return '<tr><td class="ci">'+escH(t.name)+'</td><td>'+toolB(t.state)+'</td></tr>';}).join('')+'</tbody></table>';
+      if(snap.note)h+='<div style="font-style:italic;font-size:9px;padding:4px 8px;color:#555">📝 '+escH(snap.note)+'</div>';
+    });
+    h+='<hr style="margin:10px 0;border-color:#eee">';
+  });
+  h+='<div class="ftr"><span>IMEV · '+DNAMES[dayNum]+'</span><span>Sem.'+week+'/'+year+'</span><span>Documento oficial</span></div></div>'+
+    '<script>window.onload=function(){setTimeout(function(){window.print();},600);};<\/script></body></html>';
+  dlBlob(h,'IMEV_'+DNAMES[dayNum]+'_Sem'+week+'_'+year+'.html');
+  toast('📄 Informe del '+DNAMES[dayNum]+' descargado');
+}
+
+function genDayCSV(dayNum,week,year){
+  closeModal('mDownload');
+  var recs=iHist.filter(function(r){return r.week===week&&r.year===year&&r.day===dayNum;});
+  if(!recs.length){toast('⚠ Sin inspecciones ese día');return;}
+  var DNAMES=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+  var rows=['\uFEFFIMEV – '+DNAMES[dayNum].toUpperCase(),'Semana,'+week+'/'+year,'',
+    'Hora,Unidad,Tipo,Responsable,Módulo,Ítem,Estado'];
+  recs.forEach(function(r){
+    MODS.forEach(function(mod){
+      var snap=r.moduleSnapshot&&r.moduleSnapshot[mod.id];
+      if(mod.checks)mod.checks.forEach(function(lbl,ci){
+        var st=snap&&snap.checks?(snap.checks[ci]||'none'):'none';
+        rows.push('"'+r.timeStr+'","'+r.vehicleName+'","'+r.type+'","'+(r.responsable||'')+'","'+mod.name+'","'+lbl+'","'+(st==='ok'?'OK':st==='fail'?'Falla':st==='na'?'N/A':'Sin revisar')+'"');
+      });
+    });
+  });
+  dlBlob(rows.join('\n'),'IMEV_'+DNAMES[dayNum]+'_Sem'+week+'_'+year+'.csv','text/csv;charset=utf-8;');
+  toast('📊 CSV del '+DNAMES[dayNum]+' descargado');
+}
+
+var DAY_COLS=[{n:1,l:'Lunes'},{n:2,l:'Martes'},{n:3,l:'Miércoles'},{n:4,l:'Jueves'},{n:5,l:'Viernes'},{n:6,l:'Sábado'}];
+
+function genWeekPDF(week,year){
+  closeModal('mDownload');
+  var wRecs=iHist.filter(function(r){return r.week===week&&r.year===year;});
+  if(!wRecs.length){toast('⚠ Sin inspecciones esta semana');return;}
+  var now=new Date(),ds=now.toLocaleDateString('es-ES',{year:'numeric',month:'long',day:'numeric'}),ts=now.toLocaleTimeString('es-ES');
+  var vids=[]; wRecs.forEach(function(r){if(vids.indexOf(r.vehicleId)<0)vids.push(r.vehicleId);});
+  var h='<!DOCTYPE html><html><head><meta charset="UTF-8"><style>@page{size:A4 landscape;margin:10mm}'+RPT_CSS.slice(7)+'thead th{font-size:7.5px}tbody td{font-size:8.5px}</style></head><body>'+rptHdr(ds,ts,'Semana '+week+' / '+year+' · Lunes–Sábado')+'<div class="cnt">';
+  vids.forEach(function(vid){
+    var vRecs=wRecs.filter(function(r){return r.vehicleId===vid;}); var r0=vRecs[0];
+    var byDay={}; vRecs.forEach(function(r){byDay[r.day]=r;});
+    h+='<div style="padding:6px 10px;background:#f9f8f4;border-left:3px solid #C9A84C;margin-bottom:6px">'+
+      '<strong>'+escH(r0.vehicleName)+'</strong> · '+escH(r0.type)+' · Resp: '+escH(r0.responsable||'—')+'</div>';
+    h+='<table><colgroup><col style="width:22%">'+DAY_COLS.map(function(){return '<col style="width:13%">';}).join('')+'</colgroup>';
+    h+='<thead><tr><th class="ci">Módulo / Ítem</th>'+DAY_COLS.map(function(dc){var insp=byDay[dc.n];return '<th>'+dc.l+(insp?'<br><span style="font-size:7px">'+insp.dateStr+'</span>':'<br><span style="font-size:7px;color:#444">Sin insp.</span>')+'</th>';}).join('')+'</tr></thead><tbody>';
+    MODS.forEach(function(mod){
+      h+='<tr class="sr"><td class="ci" colspan="7">'+mod.icon+' '+mod.name+'</td></tr>';
+      if(mod.checks&&mod.checks.length)mod.checks.forEach(function(lbl,ci){
+        h+='<tr><td class="ci">'+escH(lbl)+'</td>'+DAY_COLS.map(function(dc){var insp=byDay[dc.n];if(insp&&insp.moduleSnapshot&&insp.moduleSnapshot[mod.id]){var st=(insp.moduleSnapshot[mod.id].checks||[])[ci]||'none';return '<td>'+stB(st)+'</td>';}return '<td><span class="nd">—</span></td>';}).join('')+'</tr>';
+      });
+      if(mod.hasTools){
+        var allTools=[]; DEF_TOOLS.forEach(function(t){allTools.push(t.name);});
+        allTools.forEach(function(tn){
+          h+='<tr><td class="ci" style="padding-left:10px">↳ '+escH(tn)+'</td>'+DAY_COLS.map(function(dc){var insp=byDay[dc.n];if(insp&&insp.moduleSnapshot&&insp.moduleSnapshot[mod.id]&&insp.moduleSnapshot[mod.id].tools){var t=insp.moduleSnapshot[mod.id].tools.find(function(x){return x.name===tn;});return '<td>'+toolB(t?t.state:'none')+'</td>';}return '<td><span class="nd">—</span></td>';}).join('')+'</tr>';
+        });
+      }
+    });
+    h+='<tr style="background:#f9f8f4"><td class="ci">🕐 Hora</td>'+DAY_COLS.map(function(dc){var insp=byDay[dc.n];return '<td>'+(insp?insp.timeStr:'—')+'</td>';}).join('')+'</tr>';
+    h+='</tbody></table>';
+    h+='<div class="sig-row" style="margin:8px 0 14px"><div class="sig">Responsable<br><br>'+escH(r0.responsable||'_____')+'</div><div class="sig">Corresponsable<br><br>'+escH(r0.corresponsable||'_____')+'</div><div class="sig">Sello<br><br>_____</div></div>';
+  });
+  h+='<div class="ftr"><span>IMEV · Tabla Semanal</span><span>Semana '+week+' / '+year+'</span><span>Documento oficial</span></div></div>'+
+    '<script>window.onload=function(){setTimeout(function(){window.print();},700);};<\/script></body></html>';
+  dlBlob(h,'IMEV_Semana_'+week+'_'+year+'.html');
+  toast('📋 Tabla semanal descargada — ábrala y use Ctrl+P');
+}
+
+function genWeekCSV(week,year){
+  closeModal('mDownload');
+  var wRecs=iHist.filter(function(r){return r.week===week&&r.year===year;});
+  if(!wRecs.length){toast('⚠ Sin inspecciones esta semana');return;}
+  var rows=['\uFEFFIMEV – SEMANA '+week+'/'+year,'',
+    'Día,Fecha,Hora,Unidad,Tipo,Responsable,Módulo,Ítem,Estado'];
+  wRecs.forEach(function(r){
+    MODS.forEach(function(mod){
+      var snap=r.moduleSnapshot&&r.moduleSnapshot[mod.id];
+      if(mod.checks)mod.checks.forEach(function(lbl,ci){
+        var st=snap&&snap.checks?(snap.checks[ci]||'none'):'none';
+        rows.push('"'+(['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'][r.day]||'')+'","'+r.dateStr+'","'+r.timeStr+'","'+r.vehicleName+'","'+r.type+'","'+(r.responsable||'')+'","'+mod.name+'","'+lbl+'","'+(st==='ok'?'OK':st==='fail'?'Falla':st==='na'?'N/A':'Sin revisar')+'"');
+      });
+    });
+  });
+  dlBlob(rows.join('\n'),'IMEV_Semana_'+week+'_'+year+'.csv','text/csv;charset=utf-8;');
+  toast('📊 CSV semanal descargado');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════════════════════════
+(function boot(){
+  try{
+    var s=sessionStorage.getItem('imev_u');
+    if(s){ curUser=JSON.parse(s); launchApp(); return; }
+  }catch(e){}
+  showScreen('scrLogin');
+})();
+</script>
+</body>
+</html>
